@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Quản lý phòng dạy IGROW</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--tx:#1c1c1a;--mu:#6b6b66;--bd:#dcdcd6;--ac:#1f6feb;--ok:#1a7f37;--er:#c62828;--bar:#cfe0ff;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161616;--card:#222;--tx:#eee;--mu:#9a9a94;--bd:#3a3a38;--ac:#5b9bff;--ok:#4cc16b;--er:#ff7b72;--bar:#27406b;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161616;--card:#222;--tx:#eee;--mu:#9a9a94;--bd:#3a3a38;--ac:#5b9bff;--ok:#4cc16b;--er:#ff7b72;--bar:#27406b;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:12px}
+h1{font-size:18px;margin:4px 0 10px}
+nav{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto}nav button{flex:1;white-space:nowrap}
+button,input,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:block;font-size:13px;color:var(--mu);margin-bottom:2px}
+.grid input,.grid select,.full{width:100%}
+.mu{color:var(--mu);font-size:13px}.er{color:var(--er)}.ok{color:var(--ok)}
+.bar{position:relative;height:22px;background:var(--bg);border:1px solid var(--bd);border-radius:6px;margin:4px 0 2px}
+.bar i{position:absolute;top:0;bottom:0;background:var(--bar);border-left:2px solid var(--ac)}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-space:nowrap}
+.bk{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.bk:last-child{border:0}.sm{padding:4px 8px;font-size:13px}.hid{display:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Quản lý phòng dạy IGROW</h1>
+<p id="st" class="mu">Đang kết nối…</p>
+<nav id="nav">
+<button data-t="lich" class="on">Lịch</button>
+<button data-t="dat">Đăng ký</button>
+<button data-t="dt" class="own hid">Doanh thu</button>
+<button data-t="ph" class="own hid">Phòng</button>
+<button data-t="pin" id="pinBtn">🔒</button>
+</nav>
+
+<section id="lich">
+<div class="card"><input type="date" id="ld"> <span class="mu">Khung 06:00–22:00</span></div>
+<div id="lbody"></div>
+</section>
+
+<section id="dat" class="hid">
+<form class="card" id="f">
+<div class="grid">
+<div><label>Phòng</label><select id="fr"></select></div>
+<div><label>Ngày</label><input type="date" id="fd" required></div>
+<div><label>Từ giờ</label><input type="time" id="fs" step="1800" value="08:00" required></div>
+<div><label>Đến giờ</label><input type="time" id="fe" step="1800" value="10:00" required></div>
+<div><label>Tên thầy/cô</label><input id="fn" required></div>
+<div><label>Số điện thoại</label><input id="fp" inputmode="tel" required></div>
+</div>
+<div style="margin:8px 0"><label>Ghi chú (môn dạy, số học sinh…)</label><input class="full" id="fo"></div>
+<p id="fprev" class="mu"></p><p id="ferr" class="er"></p>
+<button class="pri full" type="submit">Đăng ký</button>
+</form>
+</section>
+
+<section id="dt" class="hid">
+<div class="card"><label>Tháng</label><input type="month" id="mm"></div>
+<div class="card sc" id="dtb"></div>
+<div class="card" id="unp"></div>
+</section>
+
+<section id="ph" class="hid">
+<div class="card" id="plist"></div>
+<form class="card" id="pf">
+<div class="grid">
+<div><label>Tên phòng</label><input id="pn" required></div>
+<div><label>Giá / giờ (đ)</label><input id="pp" type="number" min="0" step="1000" required></div>
+</div>
+<button class="pri full" style="margin-top:8px" type="submit">Thêm phòng</button>
+</form>
+</section>
+</main>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBFR5W9vnz6t0FT4C1GiJk7Au9UfpJAAEo",
+  authDomain: "quan-ly-phong-day-igrow.firebaseapp.com",
+  projectId: "quan-ly-phong-day-igrow",
+  storageBucket: "quan-ly-phong-day-igrow.firebasestorage.app",
+  messagingSenderId: "118713990225",
+  appId: "1:118713990225:web:d6ece4a2add196ad890c70",
+  measurementId: "G-QYYQXZD5L0"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
+
+const PIN = "943558";
+const $=s=>document.querySelector(s);
+let rooms=[],bks=[],prices={},owner=false,me="",got=0;
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const m=t=>{const[a,b]=t.split(":");return +a*60+ +b};
+const vnd=n=>Math.round(n).toLocaleString("vi-VN")+"đ";
+const room=id=>{const r=rooms.find(r=>r.id==id)||{name:"(đã xoá)"};return {...r,price:+prices[r.id]||0}};
+const hrs=b=>(m(b.e)-m(b.s))/60;
+const cost=b=>hrs(b)*room(b.room).price;
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
+const pend={};
+function two(k,fn,btn){if(pend[k]){delete pend[k];fn()}else{pend[k]=1;btn.textContent="Chắc chắn?";setTimeout(()=>{delete pend[k];btn.textContent="Xoá"},3000)}}
+const fail=e=>{$("#st").className="er";$("#st").textContent="Lỗi dữ liệu: "+(e&&e.message||e)};
+
+$("#pinBtn").onclick=()=>{
+  if(owner){if(confirm("Khoá quyền chủ phòng?")){owner=false;localStorage.removeItem("igrow_owner");location.reload()}return}
+  const p=prompt("Nhập mã PIN chủ phòng:");
+  if(p===PIN){owner=true;localStorage.setItem("igrow_owner","1");location.reload()}
+  else if(p!==null)alert("Sai mã PIN");
+};
+
+document.querySelectorAll("#nav button[data-t]").forEach(b=>b.onclick=()=>{
+ document.querySelectorAll("#nav button[data-t]").forEach(x=>x.classList.toggle("on",x==b));
+ ["lich","dat","dt","ph"].forEach(t=>$("#"+t).classList.toggle("hid",t!=b.dataset.t));
+ render();
+});
+
+function renderLich(){
+ const d=$("#ld").value,L=360,W=960;let h="";
+ if(!rooms.length)h=`<div class="card mu">Chưa có phòng nào.${owner?" Thêm ở tab Phòng.":""}</div>`;
+ rooms.forEach(r=>{
+  const list=bks.filter(b=>b.room==r.id&&b.date==d).sort((a,b)=>m(a.s)-m(b.s));
+  h+=`<div class="card"><b>${esc(r.name)}</b>${owner?` <span class="mu">${vnd(room(r.id).price)}/giờ</span>`:""}
+  <div class="bar">${list.map(b=>`<i style="left:${Math.max(0,(m(b.s)-L)/W*100)}%;width:${Math.max(1,(m(b.e)-m(b.s))/W*100)}%"></i>`).join("")}</div>
+  <div class="mu" style="display:flex;justify-content:space-between"><span>06h</span><span>14h</span><span>22h</span></div>`;
+  h+=list.length?list.map(b=>{
+   const mine=owner||b.uid==me;
+   return `<div class="bk"><div><b>${b.s}–${b.e}</b> · ${esc(b.name)}${mine?` <span class="mu">${esc(b.phone)}</span>`:""}
+   <div class="mu">${mine?esc(b.note):""}${owner?" "+vnd(cost(b))+" · ":""}${owner?(b.paid?'<span class="ok">Đã thu</span>':'<span class="er">Chưa thu</span>'):""}</div></div>
+   <div class="row" style="flex-wrap:nowrap;align-items:flex-start">${owner?`<button class="sm" data-p="${b.id}">${b.paid?"Bỏ thu":"Đã thu"}</button>`:""}${mine?`<button class="sm" data-x="${b.id}">Xoá</button>`:""}</div></div>`}).join(""):`<p class="mu">Trống cả ngày.</p>`;
+  h+="</div>";
+ });
+ $("#lbody").innerHTML=h;
+ $("#lbody").querySelectorAll("[data-p]").forEach(x=>x.onclick=()=>{const b=bks.find(v=>v.id==x.dataset.p);updateDoc(doc(db,"bookings",b.id),{paid:!b.paid}).catch(fail)});
+ $("#lbody").querySelectorAll("[data-x]").forEach(x=>x.onclick=()=>two("b"+x.dataset.x,()=>deleteDoc(doc(db,"bookings",x.dataset.x)).catch(fail),x));
+}
+
+function roomOpts(){const v=$("#fr").value;$("#fr").innerHTML=rooms.map(r=>`<option value="${esc(r.id)}">${esc(r.name)}${owner?" – "+vnd(room(r.id).price)+"/giờ":""}</option>`).join("");if(v)$("#fr").value=v}
+function preview(){const r=room($("#fr").value),h=(m($("#fe").value||"0:0")-m($("#fs").value||"0:0"))/60;$("#fprev").textContent=h>0?(owner?`${h} giờ × ${vnd(r.price)} = ${vnd(h*r.price)}`:`${h} giờ`):""}
+["fr","fs","fe"].forEach(i=>$("#"+i).addEventListener("input",preview));
+
+$("#f").onsubmit=async e=>{
+ e.preventDefault();
+ const er=$("#ferr"),b={room:$("#fr").value,date:$("#fd").value,s:$("#fs").value,e:$("#fe").value,name:$("#fn").value.trim(),phone:$("#fp").value.trim(),note:$("#fo").value.trim(),paid:false,uid:me};
+ if(!rooms.length){er.textContent="Chưa có phòng nào.";return}
+ if(m(b.e)<=m(b.s)){er.textContent="Giờ kết thúc phải sau giờ bắt đầu.";return}
+ try{
+  const q=await getDocs(query(collection(db,"bookings"),where("date","==",b.date)));
+  const c=q.docs.map(d=>d.data()).find(v=>v.room==b.room&&m(v.s)<m(b.e)&&m(b.s)<m(v.e));
+  if(c){er.textContent=`Trùng lịch ${c.s}–${c.e}. Chọn giờ khác.`;return}
+  await addDoc(collection(db,"bookings"),b);
+  er.textContent="";$("#fo").value="";$("#ld").value=b.date;
+  document.querySelector('#nav [data-t="lich"]').click();
+ }catch(x){fail(x)}
+};
+
+function renderDT(){
+ if(!owner)return;
+ const mo=$("#mm").value,list=bks.filter(b=>b.date.startsWith(mo));let tH=0,tT=0,tP=0,rows="";
+ rooms.forEach(r=>{const l=list.filter(b=>b.room==r.id),H=l.reduce((a,b)=>a+hrs(b),0),T=l.reduce((a,b)=>a+cost(b),0),P=l.filter(b=>b.paid).reduce((a,b)=>a+cost(b),0);tH+=H;tT+=T;tP+=P;
+  rows+=`<tr><td>${esc(r.name)}</td><td>${H}</td><td>${vnd(T)}</td><td class="ok">${vnd(P)}</td><td class="er">${vnd(T-P)}</td></tr>`});
+ $("#dtb").innerHTML=`<table><tr><th>Phòng</th><th>Giờ</th><th>Tổng</th><th>Đã thu</th><th>Còn nợ</th></tr>${rows}<tr><th>Cộng</th><th>${tH}</th><th>${vnd(tT)}</th><th>${vnd(tP)}</th><th>${vnd(tT-tP)}</th></tr></table>`;
+ const un=bks.filter(b=>!b.paid).sort((a,b)=>a.date.localeCompare(b.date));
+ $("#unp").innerHTML=`<b>Chưa thu (mọi tháng): ${vnd(un.reduce((a,b)=>a+cost(b),0))}</b>`+un.map(b=>`<div class="bk"><div>${b.date} · ${b.s}–${b.e} · ${esc(room(b.room).name)}<div class="mu">${esc(b.name)} ${esc(b.phone)}</div></div><b>${vnd(cost(b))}</b></div>`).join("");
+}
+
+function renderPH(){
+ if(!owner)return;
+ const f=$("#plist").contains(document.activeElement);if(f)return;
+ $("#plist").innerHTML=rooms.length?rooms.map(r=>`<div class="bk"><b>${esc(r.name)}</b><div class="row" style="flex-wrap:nowrap"><input type="number" min="0" step="1000" value="${room(r.id).price}" data-r="${esc(r.id)}" style="width:110px"><button class="sm" data-d="${esc(r.id)}">Xoá</button></div></div>`).join("")+`<p class="mu">Đổi giá chỉ áp dụng cho lượt đăng ký mới.</p>`:`<p class="mu">Chưa có phòng. Thêm phòng bên dưới.</p>`;
+ $("#plist").querySelectorAll("[data-r]").forEach(x=>x.onchange=()=>setDoc(doc(db,"prices",x.dataset.r),{price:+x.value||0}).catch(fail));
+ $("#plist").querySelectorAll("[data-d]").forEach(x=>x.onclick=()=>{
+  if(bks.some(b=>b.room==x.dataset.d)){x.textContent="Còn lịch đặt";return}
+  two("r"+x.dataset.d,()=>deleteDoc(doc(db,"rooms",x.dataset.d)).then(()=>deleteDoc(doc(db,"prices",x.dataset.d))).catch(fail),x)});
+}
+$("#pf").onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  const ref=doc(collection(db,"rooms"));
+  await setDoc(ref,{name:$("#pn").value.trim()});
+  await setDoc(doc(db,"prices",ref.id),{price:+$("#pp").value||0});
+  $("#pn").value=$("#pp").value="";
+ }catch(x){fail(x)}
+};
+
+function render(){roomOpts();preview();renderLich();renderDT();renderPH()}
+$("#ld").value=$("#fd").value=today();$("#mm").value=today().slice(0,7);
+$("#ld").onchange=renderLich;$("#mm").onchange=renderDT;
+
+(async()=>{
+ try{
+  await signInAnonymously(auth);
+ }catch(e){$("#st").className="er";$("#st").textContent="Lỗi đăng nhập: "+e.message;return}
+ onAuthStateChanged(auth,u=>{
+  if(!u)return;
+  me=u.uid;
+  owner=localStorage.getItem("igrow_owner")==="1";
+  document.querySelectorAll(".own").forEach(b=>b.classList.toggle("hid",!owner));
+  $("#pinBtn").textContent=owner?"🔓":"🔒";
+  $("#st").textContent="";
+
+  const done=()=>{if(++got>=2)$("#st").textContent=""};
+  let f1=1,f2=1;
+  onSnapshot(collection(db,"rooms"),s=>{rooms=s.docs.map(d=>({id:d.id,...d.data()}));if(f1){f1=0;done()}render()},fail);
+  onSnapshot(collection(db,"prices"),s=>{prices={};s.docs.forEach(d=>prices[d.id]=d.data().price);render()},fail);
+  onSnapshot(collection(db,"bookings"),s=>{bks=s.docs.map(d=>({id:d.id,...d.data()}));if(f2){f2=0;done()}render()},fail);
+ });
+})();
+</script>
+</body>
+</html>

@@ -41,6 +41,16 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 <button data-t="pin" id="pinBtn">🔒</button>
 </nav>
 
+<div id="pinBox" class="card hid">
+  <label>Nhập mã PIN chủ phòng</label>
+  <div class="row">
+    <input type="password" id="pinInput" inputmode="numeric" placeholder="Nhập PIN..." style="flex:1">
+    <button class="pri" id="pinOk">Mở khoá</button>
+    <button id="pinCancel">Huỷ</button>
+  </div>
+  <p id="pinErr" class="er" style="margin:6px 0 0"></p>
+</div>
+
 <section id="lich">
 <div class="card"><input type="date" id="ld"> <span class="mu">Khung 06:00–22:00</span></div>
 <div id="lbody"></div>
@@ -114,13 +124,31 @@ function two(k,fn,btn){if(pend[k]){delete pend[k];fn()}else{pend[k]=1;btn.textCo
 const fail=e=>{$("#st").className="er";$("#st").textContent="Lỗi dữ liệu: "+(e&&e.message||e)};
 
 $("#pinBtn").onclick=()=>{
-  if(owner){if(confirm("Khoá quyền chủ phòng?")){owner=false;localStorage.removeItem("igrow_owner");location.reload()}return}
-  const p=prompt("Nhập mã PIN chủ phòng:");
-  if(p===PIN){owner=true;localStorage.setItem("igrow_owner","1");location.reload()}
-  else if(p!==null)alert("Sai mã PIN");
+  if(owner){
+    owner=false;
+    localStorage.removeItem("igrow_owner");
+    location.reload();
+    return;
+  }
+  $("#pinBox").classList.remove("hid");
+  $("#pinInput").value="";
+  $("#pinErr").textContent="";
+  $("#pinInput").focus();
 };
+$("#pinCancel").onclick=()=>$("#pinBox").classList.add("hid");
+$("#pinOk").onclick=()=>{
+  if($("#pinInput").value===PIN){
+    owner=true;
+    localStorage.setItem("igrow_owner","1");
+    location.reload();
+  }else{
+    $("#pinErr").textContent="Sai mã PIN, thử lại.";
+  }
+};
+$("#pinInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pinOk").click()});
 
 document.querySelectorAll("#nav button[data-t]").forEach(b=>b.onclick=()=>{
+ if(b.id==="pinBtn")return;
  document.querySelectorAll("#nav button[data-t]").forEach(x=>x.classList.toggle("on",x==b));
  ["lich","dat","dt","ph"].forEach(t=>$("#"+t).classList.toggle("hid",t!=b.dataset.t));
  render();

@@ -16,14 +16,14 @@ main{max-width:760px;margin:0 auto;padding:12px 12px 60px}
 h1{font-size:18px;margin:4px 0 10px}h2{font-size:15px;margin:8px 0 6px}
 nav{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px}
 nav button{flex:0 0 auto;white-space:nowrap;font-size:14px;padding:7px 12px}
-button,input,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button,input,select,textarea{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
 button{cursor:pointer}button.on,button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
 button.sm{padding:4px 8px;font-size:13px}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 label{display:block;font-size:13px;color:var(--mu);margin-bottom:2px}
-input,select{width:100%}
+input,select,textarea{width:100%}
 .mu{color:var(--mu);font-size:13px}.er{color:var(--er)}.ok{color:var(--ok)}.wn{color:var(--wn)}
 .sc{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-space:nowrap}
@@ -36,6 +36,17 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 .brand{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
 .brand img{width:44px;height:44px;object-fit:contain;border-radius:10px;background:#fff;padding:4px;border:1px solid var(--bd)}
 .brand h1{margin:0;font-size:17px}
+.subtabs{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.subtabs button{flex:0 0 auto;font-size:13px;padding:6px 10px}
+.subtabs button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:5px 10px;border-radius:20px;border:1px solid var(--bd);background:var(--card);cursor:pointer}
+.chip.on{background:#1c1c1a;color:#fff;border-color:#1c1c1a}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+.modal .box{background:var(--card);width:100%;max-width:500px;border-radius:16px 16px 0 0;padding:16px;max-height:90vh;overflow-y:auto}
+.paper{background:#fff;color:#000;padding:16px;border-radius:8px;border:1px solid #ddd;font-family:Arial,sans-serif}
+.paper h2{margin:0;color:#b71c1c;text-align:center}
+.paper .line{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #ccc}
+@media print{body *{visibility:hidden}#printArea,#printArea *{visibility:visible}#printArea{position:absolute;left:0;top:0;width:100%}}
 </style>
 </head>
 <body>
@@ -106,6 +117,7 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
   <div class="card"><label>Điểm danh giáo viên</label><div id="ddTeacher"></div></div>
   <div id="ddClassWrap"></div>
   <div id="ddBody"></div>
+  <div class="card"><h2>🕘 Lịch sử sửa điểm danh</h2><div id="ddHistory"></div></div>
 </section>
 
 <section id="lophoc" class="hid">
@@ -142,8 +154,13 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 </section>
 
 <section id="hocphi" class="hid">
+  <div class="subtabs" id="hpSubTabs">
+    <button data-sub="thang" class="on">Theo tháng</button>
+    <button data-sub="chua">Chưa thu</button>
+    <button data-sub="phieu">Phiếu thu</button>
+  </div>
   <div class="card"><label>Tháng</label><input type="month" id="hpMonth"></div>
-  <div class="card sc" id="hpTable"></div>
+  <div class="card sc" id="hpContent"></div>
 </section>
 
 <section id="nhansu" class="hid">
@@ -187,18 +204,29 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
   <div class="card sc" id="dtb"></div>
   <div class="card" id="unp"></div>
 </section>
+
+<div id="modal" class="modal hid">
+  <div class="box" id="modalBox"></div>
+</div>
+<div id="printArea" style="display:none"></div>
 </main>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
 <script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, where, getDocs, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
 const cfg={apiKey:"AIzaSyBFR5W9vnz6t0FT4C1GiJk7Au9UfpJAAEo",authDomain:"quan-ly-phong-day-igrow.firebaseapp.com",projectId:"quan-ly-phong-day-igrow",storageBucket:"quan-ly-phong-day-igrow.firebasestorage.app",messagingSenderId:"118713990225",appId:"1:118713990225:web:d6ece4a2add196ad890c70"};
 const app=initializeApp(cfg),db=getFirestore(app),auth=getAuth(app);
+
 const PIN_OWNER="943558";
+const CLOUD_NAME="p37jcwzi";
+const UPLOAD_PRESET="igrow_anh";
+const INFO={name:"IGrow Academy",addr:"61 Lê Văn Việt, Phú Mỹ, TP.HCM",phone:"0703 764 027"};
+const LOGO_URL="7FF39744-B52D-4860-A234-C1EEE065C214.png";
 const ADMIN_LINK=new URLSearchParams(location.search).get("admin")==="1";
+
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const m=t=>{const[a,b]=t.split(":");return +a*60+ +b};
@@ -210,12 +238,16 @@ function two(k,fn,btn){if(pend[k]){delete pend[k];fn()}else{pend[k]=1;btn.textCo
 const fail=e=>{$("#st").className="er";$("#st").textContent="Lỗi: "+(e&&e.message||e)};
 
 let role="guest",meTeacherId="";
-let rooms=[],bks=[],prices={},classes=[],students=[],teachers=[],tuitions=[],atts=[],got=0;
+let rooms=[],bks=[],prices={},classes=[],students=[],teachers=[],tuitions=[],atts=[],histories=[],receipts=[],got=0;
+let hpSub="thang",hpSubject="all";
+
 const room=id=>{const r=rooms.find(r=>r.id==id)||{name:"(đã xoá)"};return {...r,price:+prices[r.id]||0}};
 const cls=id=>classes.find(c=>c.id==id)||{name:"(đã xoá)"};
 const tch=id=>teachers.find(t=>t.id==id)||{name:"(đã xoá)"};
+const stu=id=>students.find(s=>s.id==id)||{name:"(đã xoá)"};
 const hrs=b=>(m(b.e)-m(b.s))/60;
 const cost=b=>hrs(b)*room(b.room).price;
+const nextReceiptNo=()=>{let mx=0;receipts.forEach(r=>{if((+r.no||0)>mx)mx=+r.no});return mx+1};
 
 if(ADMIN_LINK)$("#pinBtn").classList.remove("hid");
 $("#pinBtn").addEventListener("click",()=>{
@@ -248,7 +280,9 @@ function applyRole(){
   selectTab(role==="owner"?"homnay":role==="teacher"?"diemdanh":"lich");
 }
 $$("#nav button[data-t]").forEach(b=>b.addEventListener("click",()=>selectTab(b.dataset.t)));
+$$("#hpSubTabs button").forEach(b=>b.addEventListener("click",()=>{hpSub=b.dataset.sub;$$("#hpSubTabs button").forEach(x=>x.classList.toggle("on",x===b));renderHocPhi();}));
 
+/* ===== PHÒNG ===== */
 function renderLich(){
   const d=$("#ld").value,L=360,W=960;let h="";
   if(!rooms.length)h=`<div class="card mu">Chưa có phòng nào.</div>`;
@@ -291,6 +325,7 @@ $("#f").onsubmit=async e=>{
   }catch(x){fail(x)}
 };
 
+/* ===== HÔM NAY ===== */
 function renderHomNay(){
   if(role!=="owner")return;
   const d=$("#hnDate").value,th=thisMonth();
@@ -305,6 +340,7 @@ function renderHomNay(){
   $("#hnBody").innerHTML=h;
 }
 
+/* ===== LỚP HỌC ===== */
 function renderLopHoc(){
   if(role!=="owner")return;
   $("#lhTeacher").innerHTML=teachers.map(t=>`<option value="${t.id}">${esc(t.name)} (${esc(t.subject)})</option>`).join("");
@@ -324,6 +360,7 @@ $("#lhForm").onsubmit=async e=>{
   }catch(x){fail(x)}
 };
 
+/* ===== HỌC VIÊN ===== */
 function renderHocVien(){
   if(role!=="owner")return;
   $("#hvClass").innerHTML=classes.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join("");
@@ -342,27 +379,7 @@ $("#hvForm").onsubmit=async e=>{
   }catch(x){fail(x)}
 };
 
-function renderHocPhi(){
-  if(role!=="owner")return;
-  const mo=$("#hpMonth").value;
-  let rows="";
-  students.forEach(s=>{
-    const c=cls(s.classId),fee=+c.fee||0;
-    const t=tuitions.find(x=>x.studentId===s.id&&x.month===mo);
-    const paid=!!(t&&t.paid);
-    rows+=`<tr><td>${esc(s.name)}</td><td>${esc(c.name)}</td><td>${vnd(fee)}</td><td>${paid?'<span class="tag ok">Đã đóng</span>':'<span class="tag er">Chưa đóng</span>'}</td><td><button class="sm" data-t="${s.id}">${paid?"Bỏ đóng":"Đóng tiền"}</button></td></tr>`;
-  });
-  $("#hpTable").innerHTML=`<table><tr><th>Học viên</th><th>Lớp</th><th>Học phí</th><th>Trạng thái</th><th></th></tr>${rows||'<tr><td colspan="5" class="mu">Chưa có học viên.</td></tr>'}</table>`;
-  $("#hpTable").querySelectorAll("[data-t]").forEach(x=>x.onclick=async()=>{
-    const s=students.find(v=>v.id===x.dataset.t),c=cls(s.classId),fee=+c.fee||0;
-    const t=tuitions.find(v=>v.studentId===s.id&&v.month===mo);
-    try{
-      if(t) await updateDoc(doc(db,"tuitions",t.id),{paid:!t.paid});
-      else await addDoc(collection(db,"tuitions"),{studentId:s.id,month:mo,paid:true,fee});
-    }catch(e){fail(e)}
-  });
-}
-
+/* ===== NHÂN SỰ ===== */
 function renderNhanSu(){
   if(role!=="owner")return;
   $("#nsList").innerHTML=teachers.length?teachers.map(t=>`<div class="bk"><div><b>${esc(t.name)}</b> <span class="tag">${esc(t.subject)}</span><div class="mu">SĐT: ${esc(t.phone||"")} · Lương/buổi: ${vnd(t.rate)} · Mã: ${esc(t.code)}</div></div><div class="row" style="flex-wrap:nowrap"><button class="sm" data-e="${t.id}">Sửa</button><button class="sm" data-d="${t.id}">Xoá</button></div></div>`).join(""):`<p class="mu">Chưa có giáo viên.</p>`;
@@ -380,6 +397,7 @@ $("#nsForm").onsubmit=async e=>{
   }catch(x){fail(x)}
 };
 
+/* ===== ĐIỂM DANH + LỊCH SỬ ===== */
 function renderDDStats(){
   if(!$("#ddStats"))return;
   const mo=($("#ddMonth").value||thisMonth());
@@ -401,10 +419,17 @@ function renderDDStats(){
   $("#ddStats").innerHTML=h;
 }
 
+function renderDDHistory(){
+  if(!$("#ddHistory"))return;
+  const list=[...histories].sort((a,b)=>(b.at||"").localeCompare(a.at||"")).slice(0,20);
+  $("#ddHistory").innerHTML=list.length?list.map(x=>`<div class="bk"><div>${esc(x.at||"")} · ${esc(x.who||"")}<div class="mu">${esc(x.desc||"")}</div></div></div>`).join(""):`<p class="mu">Chưa có thay đổi nào.</p>`;
+}
+
 function renderDiemDanh(){
   if(role!=="owner"&&role!=="teacher")return;
   const d=$("#ddDate").value;
   renderDDStats();
+  renderDDHistory();
   let list=classes;
   if(role==="teacher") list=classes.filter(c=>c.teacherId===meTeacherId);
   $("#ddClassWrap").innerHTML=list.length?`<div class="card"><label>Chọn lớp để điểm danh</label><div class="row">${list.map(c=>`<button class="sm" data-dd="${c.id}">${esc(c.name)}</button>`).join("")}</div></div>`:`<div class="card mu">Chưa có lớp.</div>`;
@@ -419,8 +444,8 @@ function markTeacherAtt(tid,d){
   addDoc(collection(db,"attendance"),{type:"teacher",teacherId:tid,date:d}).catch(fail);
 }
 function showClassAtt(cid,d){
-  const stu=students.filter(s=>s.classId===cid);
-  const list=stu.map(s=>{
+  const listStu=students.filter(s=>s.classId===cid);
+  const list=listStu.map(s=>{
     const a=atts.find(x=>x.type==="student"&&x.classId===cid&&x.studentId===s.id&&x.date===d);
     return `<div class="bk"><b>${esc(s.name)}</b><button class="sm ${a?"ok":""}" data-st="${s.id}">${a?"Đã có mặt":"Điểm danh"}</button></div>`;
   }).join("")||`<p class="mu">Lớp chưa có học viên.</p>`;
@@ -428,11 +453,16 @@ function showClassAtt(cid,d){
   $("#ddBody").querySelectorAll("[data-st]").forEach(x=>x.onclick=()=>{
     const sid=x.dataset.st;
     const existed=atts.find(a=>a.type==="student"&&a.classId===cid&&a.studentId===sid&&a.date===d);
-    if(existed) deleteDoc(doc(db,"attendance",existed.id)).catch(fail);
-    else addDoc(collection(db,"attendance"),{type:"student",classId:cid,studentId:sid,date:d}).catch(fail);
+    if(existed){
+      deleteDoc(doc(db,"attendance",existed.id)).catch(fail);
+      addDoc(collection(db,"history"),{at:new Date().toLocaleString("vi-VN"),who:role==="owner"?"Chủ phòng":"GV "+tch(meTeacherId).name,desc:`Bỏ điểm danh ${stu(sid).name} lớp ${cls(cid).name} ngày ${d}`}).catch(()=>{});
+    }else{
+      addDoc(collection(db,"attendance"),{type:"student",classId:cid,studentId:sid,date:d}).catch(fail);
+    }
   });
 }
 
+/* ===== LƯƠNG ===== */
 function renderLuong(){
   if(role!=="owner"&&role!=="teacher")return;
   const mo=$("#lgMonth").value;
@@ -447,6 +477,7 @@ function renderLuong(){
   $("#lgTable").innerHTML=`<table><tr><th>Giáo viên</th><th>Môn</th><th>Buổi</th><th>Đơn giá</th><th>Lương</th></tr>${rows||'<tr><td colspan="5" class="mu">Chưa có dữ liệu.</td></tr>'}<tr><th colspan="4">Tổng</th><th>${vnd(total)}</th></tr></table>`;
 }
 
+/* ===== PHÒNG ===== */
 function renderPH(){
   if(role!=="owner")return;
   const f=$("#plist").contains(document.activeElement);if(f)return;
@@ -464,6 +495,7 @@ $("#pf").onsubmit=async e=>{
   }catch(x){fail(x)}
 };
 
+/* ===== DOANH THU ===== */
 function renderDT(){
   if(role!=="owner")return;
   const mo=$("#mm").value,list=bks.filter(b=>b.date.startsWith(mo));let tH=0,tT=0,tP=0,rows="";
@@ -486,6 +518,124 @@ $("#btnXlsx").addEventListener("click",()=>{
   XLSX.writeFile(wb,`IGROW_${mo}.xlsx`);
 });
 
+/* ===== HỌC PHÍ + PHIẾU THU + CLOUDINARY ===== */
+function renderHocPhi(){
+  if(role!=="owner")return;
+  const mo=$("#hpMonth").value;
+  if(hpSub==="thang"){
+    let rows="";
+    students.forEach(s=>{
+      const c=cls(s.classId),fee=+c.fee||0;
+      const t=tuitions.find(x=>x.studentId===s.id&&x.month===mo&&!x.cancelled);
+      const paid=!!(t&&t.paid);
+      rows+=`<tr><td>${esc(s.name)}</td><td>${esc(c.name)}</td><td>${vnd(fee)}</td><td>${paid?'<span class="tag ok">Đã đóng</span>':'<span class="tag er">Chưa đóng</span>'}</td><td><button class="sm" data-pay="${s.id}">${paid?"Đã thu":"Thu tiền"}</button></td></tr>`;
+    });
+    $("#hpContent").innerHTML=`<table><tr><th>Học viên</th><th>Lớp</th><th>Học phí</th><th>Trạng thái</th><th></th></tr>${rows||'<tr><td colspan="5" class="mu">Chưa có học viên.</td></tr>'}</table>`;
+    $("#hpContent").querySelectorAll("[data-pay]").forEach(x=>x.onclick=()=>openPayModal(x.dataset.pay,mo));
+  }else if(hpSub==="chua"){
+    let rows="";
+    students.forEach(s=>{
+      const c=cls(s.classId),fee=+c.fee||0;
+      const t=tuitions.find(x=>x.studentId===s.id&&x.month===mo&&!x.cancelled);
+      if(!(t&&t.paid)) rows+=`<tr><td>${esc(s.name)}</td><td>${esc(c.name)}</td><td>${vnd(fee)}</td><td><button class="sm" data-pay="${s.id}">Thu tiền</button></td></tr>`;
+    });
+    $("#hpContent").innerHTML=`<table><tr><th>Học viên</th><th>Lớp</th><th>Học phí</th><th></th></tr>${rows||'<tr><td colspan="4" class="mu">Không còn ai chưa đóng.</td></tr>'}</table>`;
+    $("#hpContent").querySelectorAll("[data-pay]").forEach(x=>x.onclick=()=>openPayModal(x.dataset.pay,mo));
+  }else{
+    const list=receipts.filter(r=>r.month===mo).sort((a,b)=>(+b.no||0)-(+a.no||0));
+    const tot=list.filter(r=>!r.cancelled).reduce((a,r)=>a+(+r.amount||0),0);
+    const cash=list.filter(r=>!r.cancelled&&r.method==="cash").reduce((a,r)=>a+(+r.amount||0),0);
+    const bank=list.filter(r=>!r.cancelled&&r.method==="bank").reduce((a,r)=>a+(+r.amount||0),0);
+    $("#hpContent").innerHTML=`<div class="row" style="margin-bottom:8px"><div class="tag">Tổng: ${vnd(tot)}</div><div class="tag">Tiền mặt: ${vnd(cash)}</div><div class="tag">CK: ${vnd(bank)}</div></div>`+
+      (list.length?list.map(r=>`<div class="bk" data-rc="${r.id}"><div><b>#${r.no} · ${esc(stu(r.studentId).name)}</b>${r.cancelled?' <span class="tag er">Đã huỷ</span>':''}<div class="mu">${esc(cls(stu(r.studentId).classId).name)} · ${r.method==="cash"?"Tiền mặt":"Chuyển khoản"} · ${r.date} · Người thu: ${esc(r.collector||"")}</div></div><b>${vnd(r.amount)}</b></div>`).join(""):`<p class="mu">Chưa có phiếu thu.</p>`);
+    $("#hpContent").querySelectorAll("[data-rc]").forEach(x=>x.onclick=()=>openReceiptModal(x.dataset.rc));
+  }
+}
+
+function openPayModal(sid,mo){
+  const s=stu(sid),c=cls(s.classId),fee=+c.fee||0;
+  const collectorOpts=["Chủ phòng","Lễ tân",...teachers.map(t=>t.name),"Khác"];
+  $("#modalBox").innerHTML=`<h2>Thu học phí – ${esc(s.name)}</h2>
+    <div class="grid">
+      <div><label>Lớp</label><input value="${esc(c.name)}" disabled></div>
+      <div><label>Số tiền (đ)</label><input type="number" id="pyAmt" value="${fee}" min="0"></div>
+      <div><label>Hình thức</label><select id="pyMethod"><option value="cash">Tiền mặt</option><option value="bank">Chuyển khoản</option></select></div>
+      <div><label>Ngày thu</label><input type="date" id="pyDate" value="${today()}"></div>
+      <div><label>Người thu</label><select id="pyCollector">${collectorOpts.map(x=>`<option>${esc(x)}</option>`).join("")}</select></div>
+      <div><label>Nếu Khác, nhập tên</label><input id="pyOther" placeholder="Tên người thu"></div>
+    </div>
+    <div class="row" style="margin-top:10px"><button class="pri" id="pySave">Tạo phiếu thu</button><button id="pyClose">Huỷ</button></div>`;
+  $("#modal").classList.remove("hid");
+  $("#pyClose").onclick=()=>$("#modal").classList.add("hid");
+  $("#pySave").onclick=async()=>{
+    const amt=+$("#pyAmt").value||0,method=$("#pyMethod").value,date=$("#pyDate").value;
+    let collector=$("#pyCollector").value;
+    if(collector==="Khác") collector=$("#pyOther").value.trim()||"Khác";
+    const no=nextReceiptNo();
+    try{
+      const ref=await addDoc(collection(db,"receipts"),{no,studentId:sid,classId:s.classId,month:mo,amount:amt,method,date,collector,cancelled:false,images:[],createdAt:new Date().toISOString()});
+      // tuitions record
+      const t=tuitions.find(x=>x.studentId===sid&&x.month===mo);
+      if(t) await updateDoc(doc(db,"tuitions",t.id),{paid:true,fee:amt,receiptId:ref.id});
+      else await addDoc(collection(db,"tuitions"),{studentId:sid,month:mo,paid:true,fee:amt,receiptId:ref.id});
+      $("#modal").classList.add("hid");
+      openReceiptModal(ref.id);
+    }catch(e){alert("Lỗi: "+e.message)}
+  };
+}
+
+function openReceiptModal(rid){
+  const r=receipts.find(x=>x.id===rid);if(!r)return;
+  const s=stu(r.studentId);
+  const imgHtml=(r.images||[]).map(u=>`<img src="${u}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid var(--bd);margin-right:6px">`).join("");
+  $("#modalBox").innerHTML=`<h2>Phiếu thu số ${r.no} ${r.cancelled?'<span class="tag er">Đã huỷ</span>':''}</h2>
+    <div class="paper" id="rcPaper">
+      <div style="display:flex;align-items:center;gap:8px;justify-content:center"><img src="${LOGO_URL}" style="width:44px;height:44px;object-fit:contain"><h2>${INFO.name}</h2></div>
+      <div style="text-align:center;font-size:12px;margin-bottom:8px">${INFO.addr} · ĐT: ${INFO.phone}</div>
+      <hr style="border:none;border-top:2px solid #b71c1c">
+      <div class="line"><span>Học sinh</span><b>${esc(s.name)}</b></div>
+      <div class="line"><span>Bộ môn</span><b>${esc(cls(s.classId).subject)}</b></div>
+      <div class="line"><span>Số tiền</span><b>${vnd(r.amount)}</b></div>
+      <div class="line"><span>Hình thức</span><b>${r.method==="cash"?"Tiền mặt":"Chuyển khoản"}</b></div>
+      <div class="line"><span>Ngày thu</span><b>${r.date}</b></div>
+      <div class="line"><span>Người thu</span><b>${esc(r.collector||"")}</b></div>
+      <div class="line"><span>Tháng</span><b>${r.month}</b></div>
+    </div>
+    <div style="margin-top:8px">${imgHtml}</div>
+    <div class="row" style="margin-top:10px">
+      <label class="chip" style="cursor:pointer">📷 Biên lai<input type="file" accept="image/*" capture="environment" id="rcImg1" style="display:none"></label>
+      <label class="chip" style="cursor:pointer">📷 Gửi PH<input type="file" accept="image/*" capture="environment" id="rcImg2" style="display:none"></label>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="pri" id="rcPrint">In / PDF</button>
+      <button id="rcCancel" ${r.cancelled?"disabled":""}>Huỷ phiếu</button>
+      <button id="rcClose">Đóng</button>
+    </div>`;
+  $("#modal").classList.remove("hid");
+  $("#rcClose").onclick=()=>$("#modal").classList.add("hid");
+  $("#rcCancel").onclick=()=>{if(confirm("Huỷ phiếu này?"))updateDoc(doc(db,"receipts",r.id),{cancelled:true}).then(()=>{const t=tuitions.find(x=>x.receiptId===r.id);if(t)updateDoc(doc(db,"tuitions",t.id),{paid:false})}).catch(fail)};
+  $("#rcPrint").onclick=()=>{
+    $("#printArea").innerHTML=$("#rcPaper").outerHTML;
+    $("#printArea").style.display="block";
+    window.print();
+    setTimeout(()=>{$("#printArea").style.display="none"},500);
+  };
+  const uploadImg=async(file)=>{
+    const fd=new FormData();fd.append("file",file);fd.append("upload_preset",UPLOAD_PRESET);
+    const res=await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`,{method:"POST",body:fd});
+    const data=await res.json();
+    if(data.secure_url){
+      const imgs=[...(r.images||[]),data.secure_url];
+      await updateDoc(doc(db,"receipts",r.id),{images:imgs});
+      openReceiptModal(r.id);
+    }else alert("Lỗi tải ảnh: "+(data.error?.message||""));
+  };
+  const i1=$("#rcImg1"),i2=$("#rcImg2");
+  if(i1)i1.onchange=e=>{if(e.target.files[0])uploadImg(e.target.files[0])};
+  if(i2)i2.onchange=e=>{if(e.target.files[0])uploadImg(e.target.files[0])};
+}
+
+/* ===== RENDER TỔNG ===== */
 function render(){
   if(role==="owner"){
     roomOpts();preview();renderHomNay();renderLopHoc();renderHocVien();renderHocPhi();renderNhanSu();renderPH();renderDT();
@@ -523,6 +673,8 @@ $("#ddMonth").onchange=renderDDStats;
     onSnapshot(collection(db,"teachers"),s=>{teachers=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
     onSnapshot(collection(db,"tuitions"),s=>{tuitions=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
     onSnapshot(collection(db,"attendance"),s=>{atts=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+    onSnapshot(collection(db,"receipts"),s=>{receipts=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+    onSnapshot(collection(db,"history"),s=>{histories=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
   });
 })();
 </script>

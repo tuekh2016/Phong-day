@@ -46,7 +46,6 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 .paper{background:#fff;color:#000;padding:16px;border-radius:8px;border:1px solid #ddd;font-family:Arial,sans-serif}
 .paper h2{margin:0;color:#b71c1c;text-align:center}
 .paper .line{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #ccc}
-@media print{.no-print{display:none!important}}
 </style>
 </head>
 <body>
@@ -211,6 +210,7 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 </main>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -602,16 +602,35 @@ function openReceiptModal(rid){
   $("#modal").classList.remove("hid");
   $("#rcClose").onclick=()=>$("#modal").classList.add("hid");
   $("#rcCancel").onclick=()=>{if(confirm("Huỷ phiếu này?"))updateDoc(doc(db,"receipts",r.id),{cancelled:true}).then(()=>{const t=tuitions.find(x=>x.receiptId===r.id);if(t)updateDoc(doc(db,"tuitions",t.id),{paid:false})}).catch(fail)};
-  $("#rcShare").onclick=()=>{
-    const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phieu thu ${r.no}</title><style>body{font-family:Arial,sans-serif;margin:0;padding:16px;color:#000;background:#fff}.paper{max-width:480px;margin:0 auto;padding:16px;border:1px solid #ddd;border-radius:8px}.paper h2{margin:0;color:#b71c1c;text-align:center}.line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #ccc}</style></head><body>${$("#rcPaper").outerHTML}</body></html>`;
-    const blob=new Blob([html],{type:"text/html;charset=utf-8"});
-    const file=new File([blob],`PhieuThu_${r.no}_${s.name.replace(/\s+/g,"_")}.html`,{type:"text/html"});
-    if(navigator.canShare && navigator.canShare({files:[file]})){
-      navigator.share({files:[file],title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${INFO.name}`}).catch(()=>{});
-    }else if(navigator.share){
-      navigator.share({title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${s.name} - ${vnd(r.amount)} - ${INFO.name}`}).catch(()=>{});
-    }else{
-      alert("Thiết bị không hỗ trợ chia sẻ trực tiếp. Bạn có thể chụp màn hình phiếu thu hoặc dùng nút Chia sẻ của Safari.");
+  $("#rcShare").onclick=async()=>{
+    const btn=$("#rcShare");
+    btn.textContent="⏳ Đang tạo PDF...";
+    btn.disabled=true;
+    try{
+      const el=$("#rcPaper").cloneNode(true);
+      el.id="pdfPaper";
+      el.style.cssText="width:480px;padding:16px;background:#fff;color:#000;font-family:Arial,sans-serif;border:1px solid #ddd;border-radius:8px";
+      el.querySelectorAll("img").forEach(img=>{img.style.width="44px";img.style.height="44px";img.style.objectFit="contain"});
+      document.body.appendChild(el);
+      el.style.position="fixed";el.style.left="-9999px";el.style.top="0";
+      const opt={margin:10,filename:`PhieuThu_${r.no}_${s.name.replace(/\s+/g,"_")}.pdf`,image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
+      const pdfBlob=await html2pdf().set(opt).from(el).outputPdf("blob");
+      el.remove();
+      const file=new File([pdfBlob],opt.filename,{type:"application/pdf"});
+      if(navigator.canShare && navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${INFO.name}`});
+      }else if(navigator.share){
+        await navigator.share({title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${s.name} - ${vnd(r.amount)} - ${INFO.name}`});
+      }else{
+        const url=URL.createObjectURL(pdfBlob);
+        const a=document.createElement("a");a.href=url;a.download=opt.filename;a.click();
+        setTimeout(()=>URL.revokeObjectURL(url),5000);
+      }
+    }catch(e){
+      alert("Lỗi tạo PDF: "+(e.message||e));
+    }finally{
+      btn.textContent="📤 Chia sẻ phiếu (PDF)";
+      btn.disabled=false;
     }
   };
   const uploadImg=async(file)=>{

@@ -608,15 +608,25 @@ function openReceiptModal(rid){
     btn.textContent="⏳ Đang tạo PDF...";
     btn.disabled=true;
     try{
-      const paper=$("#rcPaper");
-      const imgs=[...paper.querySelectorAll("img")];
+      const stage=document.createElement("div");
+      stage.id="pdfStage";
+      stage.style.cssText="position:fixed;top:0;left:0;width:100vw;height:100vh;background:#fff;z-index:9999;overflow:visible;padding:20px;display:flex;justify-content:center;align-items:flex-start";
+      const wrap=document.createElement("div");
+      wrap.id="pdfWrap";
+      wrap.style.cssText="width:480px;background:#fff;color:#000;padding:16px;font-family:Arial,sans-serif;border:1px solid #ddd;border-radius:8px";
+      wrap.innerHTML=$("#rcPaper").innerHTML;
+      stage.appendChild(wrap);
+      document.body.appendChild(stage);
+      const imgs=[...wrap.querySelectorAll("img")];
+      imgs.forEach(img=>{img.style.width="44px";img.style.height="44px";img.style.objectFit="contain"});
       await Promise.all(imgs.map(img=>{
         if(img.complete && img.naturalWidth>0) return Promise.resolve();
         return new Promise(r=>{img.onload=r;img.onerror=r;});
       }));
-      await new Promise(r=>setTimeout(r,200));
-      const canvas=await html2canvas(paper,{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,windowWidth:paper.scrollWidth,windowHeight:paper.scrollHeight});
+      await new Promise(r=>setTimeout(r,400));
+      const canvas=await html2canvas(wrap,{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false,width:wrap.offsetWidth,height:wrap.offsetHeight});
       const imgData=canvas.toDataURL("image/jpeg",0.98);
+      stage.remove();
       const { jsPDF } = window.jspdf;
       const doc=new jsPDF({unit:"mm",format:"a4"});
       const pageW=210;
@@ -637,6 +647,7 @@ function openReceiptModal(rid){
       alert("Đã tải file "+filename+" về thư mục Downloads.\nMở Zalo Web → bấm 📎 → chọn file này để gửi.");
     }catch(e){
       alert("Lỗi tạo PDF: "+(e.message||e));
+      const st=document.getElementById("pdfStage");if(st)st.remove();
     }finally{
       btn.textContent="📤 Chia sẻ phiếu (PDF)";
       btn.disabled=false;

@@ -365,7 +365,6 @@ function renderHocPhi(){
 
 function renderNhanSu(){
   if(role!=="owner")return;
-  $("#nsList").inner
   $("#nsList").innerHTML=teachers.length?teachers.map(t=>`<div class="bk"><div><b>${esc(t.name)}</b> <span class="tag">${esc(t.subject)}</span><div class="mu">SĐT: ${esc(t.phone||"")} · Lương/buổi: ${vnd(t.rate)} · Mã: ${esc(t.code)}</div></div><div class="row" style="flex-wrap:nowrap"><button class="sm" data-e="${t.id}">Sửa</button><button class="sm" data-d="${t.id}">Xoá</button></div></div>`).join(""):`<p class="mu">Chưa có giáo viên.</p>`;
   $("#nsList").querySelectorAll("[data-e]").forEach(x=>x.onclick=()=>{const t=teachers.find(v=>v.id===x.dataset.e);$("#nsId").value=t.id;$("#nsName").value=t.name;$("#nsPhone").value=t.phone||"";$("#nsSubj").value=t.subject;$("#nsRate").value=t.rate;$("#nsCode").value=t.code;$("#nsNote").value=t.note||"";$("#nsTitle").textContent="Sửa giáo viên";scrollTo(0,0)});
   $("#nsList").querySelectorAll("[data-d]").forEach(x=>x.onclick=()=>two("t"+x.dataset.d,()=>deleteDoc(doc(db,"teachers",x.dataset.d)).catch(fail),x));
@@ -387,10 +386,11 @@ function renderDDStats(){
   let h="<h2>📊 Thống kê tháng "+mo+"</h2>";
   h+="<b>Học viên</b><table><tr><th>Học viên</th><th>Lớp</th><th>Đi</th><th>Vắng</th></tr>";
   students.forEach(s=>{
+    const cid=s.classId;
     const di=atts.filter(a=>a.type==="student"&&a.studentId===s.id&&a.date.startsWith(mo)).length;
-    const tong=atts.filter(a=>a.type==="student"&&a.classId===s.classId&&a.date.startsWith(mo)).length;
-    const vang=Math.max(0,tong-di);
-    h+=`<tr><td>${esc(s.name)}</td><td>${esc(cls(s.classId).name)}</td><td class="ok">${di}</td><td class="${vang>0?'er':''}">${vang}</td></tr>`;
+    const daysClass=new Set(atts.filter(a=>a.type==="student"&&a.classId===cid&&a.date.startsWith(mo)).map(a=>a.date));
+    const vang=[...daysClass].filter(d=>!atts.some(a=>a.type==="student"&&a.classId===cid&&a.studentId===s.id&&a.date===d)).length;
+    h+=`<tr><td>${esc(s.name)}</td><td>${esc(cls(cid).name)}</td><td class="ok">${di}</td><td class="${vang>0?'er':''}">${vang}</td></tr>`;
   });
   h+="</table><br><b>Giáo viên</b><table><tr><th>Giáo viên</th><th>Môn</th><th>Buổi dạy</th></tr>";
   teachers.forEach(t=>{
@@ -426,7 +426,10 @@ function showClassAtt(cid,d){
   }).join("")||`<p class="mu">Lớp chưa có học viên.</p>`;
   $("#ddBody").innerHTML=`<div class="card"><h2>Điểm danh lớp ${esc(cls(cid).name)} – ${d}</h2>${list}</div>`;
   $("#ddBody").querySelectorAll("[data-st]").forEach(x=>x.onclick=()=>{
-    addDoc(collection(db,"attendance"),{type:"student",classId:cid,studentId:x.dataset.st,date:d}).catch(fail);
+    const sid=x.dataset.st;
+    const existed=atts.find(a=>a.type==="student"&&a.classId===cid&&a.studentId===sid&&a.date===d);
+    if(existed) deleteDoc(doc(db,"attendance",existed.id)).catch(fail);
+    else addDoc(collection(db,"attendance"),{type:"student",classId:cid,studentId:sid,date:d}).catch(fail);
   });
 }
 

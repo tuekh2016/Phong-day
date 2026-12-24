@@ -366,3 +366,162 @@ function renderHocPhi(){
 function renderNhanSu(){
   if(role!=="owner")return;
   $("#nsList").inner
+  $("#nsList").innerHTML=teachers.length?teachers.map(t=>`<div class="bk"><div><b>${esc(t.name)}</b> <span class="tag">${esc(t.subject)}</span><div class="mu">SĐT: ${esc(t.phone||"")} · Lương/buổi: ${vnd(t.rate)} · Mã: ${esc(t.code)}</div></div><div class="row" style="flex-wrap:nowrap"><button class="sm" data-e="${t.id}">Sửa</button><button class="sm" data-d="${t.id}">Xoá</button></div></div>`).join(""):`<p class="mu">Chưa có giáo viên.</p>`;
+  $("#nsList").querySelectorAll("[data-e]").forEach(x=>x.onclick=()=>{const t=teachers.find(v=>v.id===x.dataset.e);$("#nsId").value=t.id;$("#nsName").value=t.name;$("#nsPhone").value=t.phone||"";$("#nsSubj").value=t.subject;$("#nsRate").value=t.rate;$("#nsCode").value=t.code;$("#nsNote").value=t.note||"";$("#nsTitle").textContent="Sửa giáo viên";scrollTo(0,0)});
+  $("#nsList").querySelectorAll("[data-d]").forEach(x=>x.onclick=()=>two("t"+x.dataset.d,()=>deleteDoc(doc(db,"teachers",x.dataset.d)).catch(fail),x));
+}
+$("#nsReset").onclick=()=>{$("#nsId").value="";$("#nsForm").reset();$("#nsTitle").textContent="Thêm giáo viên"};
+$("#nsForm").onsubmit=async e=>{
+  e.preventDefault();
+  const d={name:$("#nsName").value.trim(),phone:$("#nsPhone").value.trim(),subject:$("#nsSubj").value,rate:+$("#nsRate").value||0,code:$("#nsCode").value.trim(),note:$("#nsNote").value.trim()};
+  try{
+    if($("#nsId").value) await updateDoc(doc(db,"teachers",$("#nsId").value),d);
+    else await addDoc(collection(db,"teachers"),d);
+    $("#nsReset").click();
+  }catch(x){fail(x)}
+};
+
+function renderDDStats(){
+  if(!$("#ddStats"))return;
+  const mo=($("#ddMonth").value||thisMonth());
+  let h="<h2>📊 Thống kê tháng "+mo+"</h2>";
+  h+="<b>Học viên</b><table><tr><th>Học viên</th><th>Lớp</th><th>Đi</th><th>Vắng</th></tr>";
+  students.forEach(s=>{
+    const di=atts.filter(a=>a.type==="student"&&a.studentId===s.id&&a.date.startsWith(mo)).length;
+    const tong=atts.filter(a=>a.type==="student"&&a.classId===s.classId&&a.date.startsWith(mo)).length;
+    const vang=Math.max(0,tong-di);
+    h+=`<tr><td>${esc(s.name)}</td><td>${esc(cls(s.classId).name)}</td><td class="ok">${di}</td><td class="${vang>0?'er':''}">${vang}</td></tr>`;
+  });
+  h+="</table><br><b>Giáo viên</b><table><tr><th>Giáo viên</th><th>Môn</th><th>Buổi dạy</th></tr>";
+  teachers.forEach(t=>{
+    const b=atts.filter(a=>a.type==="teacher"&&a.teacherId===t.id&&a.date.startsWith(mo)).length;
+    h+=`<tr><td>${esc(t.name)}</td><td>${esc(t.subject)}</td><td><b>${b}</b></td></tr>`;
+  });
+  h+="</table>";
+  $("#ddStats").innerHTML=h;
+}
+
+function renderDiemDanh(){
+  if(role!=="owner"&&role!=="teacher")return;
+  const d=$("#ddDate").value;
+  renderDDStats();
+  let list=classes;
+  if(role==="teacher") list=classes.filter(c=>c.teacherId===meTeacherId);
+  $("#ddClassWrap").innerHTML=list.length?`<div class="card"><label>Chọn lớp để điểm danh</label><div class="row">${list.map(c=>`<button class="sm" data-dd="${c.id}">${esc(c.name)}</button>`).join("")}</div></div>`:`<div class="card mu">Chưa có lớp.</div>`;
+  $("#ddClassWrap").querySelectorAll("[data-dd]").forEach(x=>x.onclick=()=>showClassAtt(x.dataset.dd,d));
+  $("#ddTeacher").innerHTML=`<div class="row">${teachers.map(t=>`<button class="sm" data-gv="${t.id}">${esc(t.name)}</button>`).join("")}</div>`;
+  $("#ddTeacher").querySelectorAll("[data-gv]").forEach(x=>x.onclick=()=>markTeacherAtt(x.dataset.gv,d));
+  $("#ddBody").innerHTML="";
+}
+function markTeacherAtt(tid,d){
+  const has=atts.some(a=>a.type==="teacher"&&a.teacherId===tid&&a.date===d);
+  if(has){alert("GV này đã điểm danh hôm nay.");return}
+  addDoc(collection(db,"attendance"),{type:"teacher",teacherId:tid,date:d}).catch(fail);
+}
+function showClassAtt(cid,d){
+  const stu=students.filter(s=>s.classId===cid);
+  const list=stu.map(s=>{
+    const a=atts.find(x=>x.type==="student"&&x.classId===cid&&x.studentId===s.id&&x.date===d);
+    return `<div class="bk"><b>${esc(s.name)}</b><button class="sm ${a?"ok":""}" data-st="${s.id}">${a?"Đã có mặt":"Điểm danh"}</button></div>`;
+  }).join("")||`<p class="mu">Lớp chưa có học viên.</p>`;
+  $("#ddBody").innerHTML=`<div class="card"><h2>Điểm danh lớp ${esc(cls(cid).name)} – ${d}</h2>${list}</div>`;
+  $("#ddBody").querySelectorAll("[data-st]").forEach(x=>x.onclick=()=>{
+    addDoc(collection(db,"attendance"),{type:"student",classId:cid,studentId:x.dataset.st,date:d}).catch(fail);
+  });
+}
+
+function renderLuong(){
+  if(role!=="owner"&&role!=="teacher")return;
+  const mo=$("#lgMonth").value;
+  let rows="",total=0;
+  teachers.forEach(t=>{
+    const sess=atts.filter(a=>a.type==="teacher"&&a.teacherId===t.id&&a.date.startsWith(mo)).length;
+    const luong=sess*(+t.rate||0);
+    if(role==="teacher"&&t.id!==meTeacherId)return;
+    total+=luong;
+    rows+=`<tr><td>${esc(t.name)}</td><td>${esc(t.subject)}</td><td>${sess}</td><td>${vnd(t.rate)}</td><td><b>${vnd(luong)}</b></td></tr>`;
+  });
+  $("#lgTable").innerHTML=`<table><tr><th>Giáo viên</th><th>Môn</th><th>Buổi</th><th>Đơn giá</th><th>Lương</th></tr>${rows||'<tr><td colspan="5" class="mu">Chưa có dữ liệu.</td></tr>'}<tr><th colspan="4">Tổng</th><th>${vnd(total)}</th></tr></table>`;
+}
+
+function renderPH(){
+  if(role!=="owner")return;
+  const f=$("#plist").contains(document.activeElement);if(f)return;
+  $("#plist").innerHTML=rooms.length?rooms.map(r=>`<div class="bk"><b>${esc(r.name)}</b><div class="row" style="flex-wrap:nowrap"><input type="number" min="0" step="1000" value="${room(r.id).price}" data-r="${esc(r.id)}" style="width:110px"><button class="sm" data-d="${esc(r.id)}">Xoá</button></div></div>`).join(""):`<p class="mu">Chưa có phòng.</p>`;
+  $("#plist").querySelectorAll("[data-r]").forEach(x=>x.onchange=()=>setDoc(doc(db,"prices",x.dataset.r),{price:+x.value||0}).catch(fail));
+  $("#plist").querySelectorAll("[data-d]").forEach(x=>x.onclick=()=>two("r"+x.dataset.d,()=>deleteDoc(doc(db,"rooms",x.dataset.d)).then(()=>deleteDoc(doc(db,"prices",x.dataset.d))).catch(fail),x));
+}
+$("#pf").onsubmit=async e=>{
+  e.preventDefault();
+  try{
+    const ref=doc(collection(db,"rooms"));
+    await setDoc(ref,{name:$("#pn").value.trim()});
+    await setDoc(doc(db,"prices",ref.id),{price:+$("#pp").value||0});
+    $("#pn").value=$("#pp").value="";
+  }catch(x){fail(x)}
+};
+
+function renderDT(){
+  if(role!=="owner")return;
+  const mo=$("#mm").value,list=bks.filter(b=>b.date.startsWith(mo));let tH=0,tT=0,tP=0,rows="";
+  rooms.forEach(r=>{const l=list.filter(b=>b.room==r.id),H=l.reduce((a,b)=>a+hrs(b),0),T=l.reduce((a,b)=>a+cost(b),0),P=l.filter(b=>b.paid).reduce((a,b)=>a+cost(b),0);tH+=H;tT+=T;tP+=P;
+    rows+=`<tr><td>${esc(r.name)}</td><td>${H}</td><td>${vnd(T)}</td><td class="ok">${vnd(P)}</td><td class="er">${vnd(T-P)}</td></tr>`});
+  $("#dtb").innerHTML=`<table><tr><th>Phòng</th><th>Giờ</th><th>Tổng</th><th>Đã thu</th><th>Còn nợ</th></tr>${rows}<tr><th>Cộng</th><th>${tH}</th><th>${vnd(tT)}</th><th>${vnd(tP)}</th><th>${vnd(tT-tP)}</th></tr></table>`;
+  const un=bks.filter(b=>!b.paid).sort((a,b)=>a.date.localeCompare(b.date));
+  $("#unp").innerHTML=`<b>Chưa thu (mọi tháng): ${vnd(un.reduce((a,b)=>a+cost(b),0))}</b>`;
+}
+$("#btnXlsx").addEventListener("click",()=>{
+  const mo=$("#mm").value;
+  const list=bks.filter(b=>b.date.startsWith(mo)).sort((a,b)=>a.date.localeCompare(b.date)||m(a.s)-m(b.s));
+  const rows=[["Ngày","Từ giờ","Đến giờ","Phòng","Tên thầy/cô","SĐT","Ghi chú","Số giờ","Đơn giá","Thành tiền","Trạng thái"]];
+  list.forEach(b=>rows.push([b.date,b.s,b.e,room(b.room).name,b.name,b.phone,b.note||"",hrs(b),room(b.room).price,cost(b),b.paid?"Đã thu":"Chưa thu"]));
+  const total=list.reduce((a,b)=>a+cost(b),0);
+  rows.push([]);rows.push(["","","","","","","","","TỔNG CỘNG",total,""]);
+  const ws=XLSX.utils.aoa_to_sheet(rows);
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,"Lich_"+mo);
+  XLSX.writeFile(wb,`IGROW_${mo}.xlsx`);
+});
+
+function render(){
+  if(role==="owner"){
+    roomOpts();preview();renderHomNay();renderLopHoc();renderHocVien();renderHocPhi();renderNhanSu();renderPH();renderDT();
+  }
+  renderLich();
+  renderDiemDanh();
+  renderLuong();
+}
+$("#ld").value=$("#fd").value=$("#hnDate").value=$("#ddDate").value=today();
+$("#mm").value=$("#hpMonth").value=$("#lgMonth").value=thisMonth();
+$("#ddMonth").value=thisMonth();
+$("#ld").onchange=renderLich;
+$("#mm").onchange=renderDT;
+$("#hpMonth").onchange=renderHocPhi;
+$("#lgMonth").onchange=renderLuong;
+$("#hnDate").onchange=renderHomNay;
+$("#ddDate").onchange=renderDiemDanh;
+$("#ddMonth").onchange=renderDDStats;
+
+(async()=>{
+  try{await signInAnonymously(auth)}catch(e){$("#st").className="er";$("#st").textContent="Lỗi đăng nhập: "+e.message;return}
+  onAuthStateChanged(auth,u=>{
+    if(!u)return;
+    role=localStorage.getItem("igrow_role")||"guest";
+    meTeacherId=localStorage.getItem("igrow_gv")||"";
+    if(role==="owner"&&!ADMIN_LINK)role="guest";
+    applyRole();
+    const done=()=>{if(++got>=2)$("#st").textContent=""};
+    let f1=1,f2=1;
+    onSnapshot(collection(db,"rooms"),s=>{rooms=s.docs.map(d=>({id:d.id,...d.data()}));if(f1){f1=0;done()}render()},fail);
+    onSnapshot(collection(db,"prices"),s=>{prices={};s.docs.forEach(d=>prices[d.id]=d.data().price);render()},fail);
+    onSnapshot(collection(db,"bookings"),s=>{bks=s.docs.map(d=>({id:d.id,...d.data()}));if(f2){f2=0;done()}render()},fail);
+    onSnapshot(collection(db,"classes"),s=>{classes=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+    onSnapshot(collection(db,"students"),s=>{students=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+    onSnapshot(collection(db,"teachers"),s=>{teachers=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+    onSnapshot(collection(db,"tuitions"),s=>{tuitions=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+    onSnapshot(collection(db,"attendance"),s=>{atts=s.docs.map(d=>({id:d.id,...d.data()}));render()},fail);
+  });
+})();
+</script>
+</body>
+</html>

@@ -46,7 +46,7 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 .paper{background:#fff;color:#000;padding:16px;border-radius:8px;border:1px solid #ddd;font-family:Arial,sans-serif}
 .paper h2{margin:0;color:#b71c1c;text-align:center}
 .paper .line{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px dashed #ccc}
-@media print{#printView button{display:none!important}}
+@media print{#printView button,#printView p{display:none!important}}
 </style>
 </head>
 <body>
@@ -607,14 +607,14 @@ function openReceiptModal(rid){
     wrap.id="printView";
     wrap.style.cssText="position:fixed;inset:0;background:#fff;z-index:999;overflow:auto;padding:16px";
     wrap.innerHTML=`<div style="max-width:500px;margin:0 auto">${$("#rcPaper").outerHTML}
-      <div style="text-align:center;margin-top:16px;display:flex;gap:10px;justify-content:center">
-        <button id="pvPrint" style="padding:10px 20px;font-size:16px;background:#1f6feb;color:#fff;border:0;border-radius:8px">In / Lưu PDF</button>
+      <div style="text-align:center;margin-top:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+        <button onclick="window.print()" style="padding:10px 20px;font-size:16px;background:#1f6feb;color:#fff;border:0;border-radius:8px">In / Lưu PDF</button>
         <button id="pvBack" style="padding:10px 20px;font-size:16px">Quay lại</button>
-      </div></div>`;
+      </div>
+      <p style="text-align:center;font-size:13px;color:#666;margin-top:12px">Nếu bấm In không hiện bảng in: bấm nút <b>Chia sẻ</b> của Safari → <b>In</b> → <b>Lưu PDF</b>.</p>
+      </div>`;
     document.body.appendChild(wrap);
     $("#pvBack").onclick=()=>{wrap.remove();$("#modal").classList.remove("hid")};
-    $("#pvPrint").onclick=()=>window.print();
-    setTimeout(()=>window.print(),400);
   };
   const uploadImg=async(file)=>{
     const fd=new FormData();fd.append("file",file);fd.append("upload_preset",UPLOAD_PRESET);

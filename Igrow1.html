@@ -602,9 +602,10 @@ function openReceiptModal(rid){
   $("#rcClose").onclick=()=>$("#modal").classList.add("hid");
   $("#rcCancel").onclick=()=>{if(confirm("Huỷ phiếu này?"))updateDoc(doc(db,"receipts",r.id),{cancelled:true}).then(()=>{const t=tuitions.find(x=>x.receiptId===r.id);if(t)updateDoc(doc(db,"tuitions",t.id),{paid:false})}).catch(fail)};
   $("#rcPrint").onclick=()=>{
-    const html=`<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phieu thu ${r.no}</title><style>body{font-family:Arial,sans-serif;margin:0;padding:16px;color:#000;background:#fff}.paper{max-width:480px;margin:0 auto;padding:16px;border:1px solid #ddd;border-radius:8px}.paper h2{margin:0;color:#b71c1c;text-align:center}.line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed #ccc}</style></head><body>${$("#rcPaper").outerHTML}<div style="text-align:center;margin-top:20px"><button onclick="window.print()" style="padding:10px 24px;font-size:16px;background:#1f6feb;color:#fff;border:0;border-radius:8px">In / Lưu PDF</button></div><script>setTimeout(()=>window.print(),300);<\/script></body></html>`;
-    const w=window.open("","_blank");
-    if(w){w.document.write(html);w.document.close()}else{alert("Trình duyệt chặn cửa sổ in. Hãy dùng nút Chia sẻ của Safari → In.")}
+    const content=$("#rcPaper").outerHTML;
+    document.body.innerHTML=`<div style="max-width:500px;margin:16px auto;padding:12px;background:#fff">${content}<div style="text-align:center;margin-top:16px;display:flex;gap:10px;justify-content:center"><button onclick="window.print()" style="padding:10px 20px;font-size:16px;background:#1f6feb;color:#fff;border:0;border-radius:8px">In / Lưu PDF</button><button onclick="location.reload()" style="padding:10px 20px;font-size:16px">Quay lại</button></div></div>`;
+    document.body.style.background="#fff";
+    setTimeout(()=>window.print(),400);
   };
   const uploadImg=async(file)=>{
     const fd=new FormData();fd.append("file",file);fd.append("upload_preset",UPLOAD_PRESET);

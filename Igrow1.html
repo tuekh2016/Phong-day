@@ -636,8 +636,8 @@ function openReceiptModal(rid){
         doc.text(k,18,y);
         doc.setTextColor(0,0,0);doc.setFont("helvetica","bold");
         doc.text(String(v||""),W-18,y,{align:"right"});
-        doc.setDrawColor(210,210,210);doc.setLineWidth(0.2);doc.setDash(1,1);
-        doc.line(18,y+2,W-18,y+2);doc.setDash();
+        doc.setDrawColor(210,210,210);doc.setLineWidth(0.2);
+        doc.line(18,y+2,W-18,y+2);
         y+=12;
       });
       y+=6;doc.setTextColor(120,120,120);doc.setFont("helvetica","italic");doc.setFontSize(10);

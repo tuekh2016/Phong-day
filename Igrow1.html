@@ -98,6 +98,11 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 
 <section id="diemdanh" class="hid">
   <div class="card"><label>Ngày điểm danh</label><input type="date" id="ddDate"></div>
+    <div class="card">
+    <label>Xem thống kê tháng</label>
+    <input type="month" id="ddMonth">
+    <div id="ddStats" style="margin-top:10px"></div>
+  </div>
   <div class="card"><label>Điểm danh giáo viên</label><div id="ddTeacher"></div></div>
   <div id="ddClassWrap"></div>
   <div id="ddBody"></div>
@@ -374,10 +379,48 @@ $("#nsForm").onsubmit=async e=>{
     $("#nsReset").click();
   }catch(x){fail(x)}
 };
-
+function renderDDStats(){
+  if(!$("#ddStats"))return;
+  const mo=($("#ddMonth").value||thisMonth());
+  let h="<h2>📊 Thống kê tháng "+mo+"</h2>";
+  h+="<b>Học viên</b><table><tr><th>Học viên</th><th>Lớp</th><th>Đi</th><th>Vắng</th></tr>";
+  students.forEach(s=>{
+    const di=atts.filter(a=>a.type==="student"&&a.studentId===s.id&&a.date.startsWith(mo)).length;
+    const tong=atts.filter(a=>a.type==="student"&&a.classId===s.classId&&a.date.startsWith(mo)).length;
+    const vang=Math.max(0,tong-di);
+    h+=`<tr><td>${esc(s.name)}</td><td>${esc(cls(s.classId).name)}</td><td class="ok">${di}</td><td class="${vang>0?'er':''}">${vang}</td></tr>`;
+  });
+  h+="</table><br><b>Giáo viên</b><table><tr><th>Giáo viên</th><th>Môn</th><th>Buổi dạy</th></tr>";
+  teachers.forEach(t=>{
+    const b=atts.filter(a=>a.type==="teacher"&&a.teacherId===t.id&&a.date.startsWith(mo)).length;
+    h+=`<tr><td>${esc(t.name)}</td><td>${esc(t.subject)}</td><td><b>${b}</b></td></tr>`;
+  });
+  h+="</table>";
+  $("#ddStats").innerHTML=h;
+}
+  function renderDDStats(){
+  if(!$("#ddStats"))return;
+  const mo=($("#ddMonth").value||thisMonth());
+  let h="<h2>📊 Thống kê tháng "+mo+"</h2>";
+  h+="<b>Học viên</b><table><tr><th>Học viên</th><th>Lớp</th><th>Đi</th><th>Vắng</th></tr>";
+  students.forEach(s=>{
+    const di=atts.filter(a=>a.type==="student"&&a.studentId===s.id&&a.date.startsWith(mo)).length;
+    const tong=atts.filter(a=>a.type==="student"&&a.classId===s.classId&&a.date.startsWith(mo)).length;
+    const vang=Math.max(0,tong-di);
+    h+=`<tr><td>${esc(s.name)}</td><td>${esc(cls(s.classId).name)}</td><td class="ok">${di}</td><td class="${vang>0?'er':''}">${vang}</td></tr>`;
+  });
+  h+="</table><br><b>Giáo viên</b><table><tr><th>Giáo viên</th><th>Môn</th><th>Buổi dạy</th></tr>";
+  teachers.forEach(t=>{
+    const b=atts.filter(a=>a.type==="teacher"&&a.teacherId===t.id&&a.date.startsWith(mo)).length;
+    h+=`<tr><td>${esc(t.name)}</td><td>${esc(t.subject)}</td><td><b>${b}</b></td></tr>`;
+  });
+  h+="</table>";
+  $("#ddStats").innerHTML=h;
+}
 function renderDiemDanh(){
   if(role!=="owner"&&role!=="teacher")return;
   const d=$("#ddDate").value;
+  renderDDStats();
   let list=classes;
   if(role==="teacher") list=classes.filter(c=>c.teacherId===meTeacherId);
   $("#ddClassWrap").innerHTML=list.length?`<div class="card"><label>Chọn lớp để điểm danh</label><div class="row">${list.map(c=>`<button class="sm" data-dd="${c.id}">${esc(c.name)}</button>`).join("")}</div></div>`:`<div class="card mu">Chưa có lớp.</div>`;
@@ -472,7 +515,7 @@ $("#hpMonth").onchange=renderHocPhi;
 $("#lgMonth").onchange=renderLuong;
 $("#hnDate").onchange=renderHomNay;
 $("#ddDate").onchange=renderDiemDanh;
-
+$("#ddMonth").onchange=renderDDStats;
 (async()=>{
   try{await signInAnonymously(auth)}catch(e){$("#st").className="er";$("#st").textContent="Lỗi đăng nhập: "+e.message;return}
   onAuthStateChanged(auth,u=>{

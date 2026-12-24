@@ -222,7 +222,7 @@ const app=initializeApp(cfg),db=getFirestore(app),auth=getAuth(app);
 const PIN_OWNER="943558";
 const CLOUD_NAME="p37jcwzi";
 const UPLOAD_PRESET="igrow_anh";
-const INFO={name:"IGrow Academy",addr:"61 Le Van Viet, Phu My, TP.HCM",phone:"0703 764 027"};
+const INFO={name:"IGrow Academy",addr:"61 Lê Văn Việt, Phú Mỹ, TP.HCM",phone:"0703 764 027"};
 const LOGO_URL="7FF39744-B52D-4860-A234-C1EEE065C214.png";
 const ADMIN_LINK=new URLSearchParams(location.search).get("admin")==="1";
 
@@ -607,55 +607,68 @@ function openReceiptModal(rid){
     btn.textContent="⏳ Đang tạo PDF...";
     btn.disabled=true;
     try{
+      const fontUrl="https://cdn.jsdelivr.net/fontsource/fonts/roboto@latest/vietnamese-400-normal.ttf";
+      const fontBoldUrl="https://cdn.jsdelivr.net/fontsource/fonts/roboto@latest/vietnamese-700-normal.ttf";
+      const toBase64=async(url)=>{
+        const r=await fetch(url);const b=await r.arrayBuffer();
+        let binary="";const bytes=new Uint8Array(b);
+        for(let i=0;i<bytes.length;i++)binary+=String.fromCharCode(bytes[i]);
+        return btoa(binary);
+      };
+      const [reg,bold]=await Promise.all([toBase64(fontUrl),toBase64(fontBoldUrl)]);
       const { jsPDF } = window.jspdf;
       const doc=new jsPDF({unit:"mm",format:"a4"});
+      doc.addFileToVFS("Roboto-Regular.ttf",reg);
+      doc.addFont("Roboto-Regular.ttf","Roboto","normal");
+      doc.addFileToVFS("Roboto-Bold.ttf",bold);
+      doc.addFont("Roboto-Bold.ttf","Roboto","bold");
       const W=210;
       doc.setFillColor(183,28,28);doc.rect(0,0,W,30,"F");
-      doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(18);
-      doc.text(INFO.name,W/2,14,{align:"center"});
-      doc.setFontSize(10);doc.setFont("helvetica","normal");
-      doc.text(INFO.addr+"  -  DT: "+INFO.phone,W/2,22,{align:"center"});
-      doc.setTextColor(0,0,0);doc.setFont("helvetica","bold");doc.setFontSize(16);
-      doc.text("PHIEU THU HOC PHI",W/2,42,{align:"center"});
-      doc.setFontSize(11);doc.setFont("helvetica","normal");
-      doc.text("So phieu: #"+r.no,W-15,42,{align:"right"});
+      doc.setTextColor(255,255,255);doc.setFont("Roboto","bold");doc.setFontSize(18);
+      doc.text("IGrow Academy",W/2,14,{align:"center"});
+      doc.setFontSize(10);doc.setFont("Roboto","normal");
+      doc.text("61 Lê Văn Việt, Phú Mỹ, TP.HCM  -  ĐT: 0703 764 027",W/2,22,{align:"center"});
+      doc.setTextColor(0,0,0);doc.setFont("Roboto","bold");doc.setFontSize(16);
+      doc.text("PHIẾU THU HỌC PHÍ",W/2,42,{align:"center"});
+      doc.setFontSize(11);doc.setFont("Roboto","normal");
+      doc.text("Số phiếu: #"+r.no,W-15,42,{align:"right"});
       doc.setDrawColor(183,28,28);doc.setLineWidth(0.6);doc.line(15,46,W-15,46);
       let y=56;
       const rows=[
-        ["Hoc sinh",s.name],
-        ["Bo mon",cls(s.classId).subject],
-        ["So tien",vnd(r.amount)],
-        ["Hinh thuc",r.method==="cash"?"Tien mat":"Chuyen khoan"],
-        ["Ngay thu",r.date],
-        ["Nguoi thu",r.collector||""],
-        ["Thang",r.month]
+        ["Học sinh",s.name],
+        ["Bộ môn",cls(s.classId).subject],
+        ["Số tiền",vnd(r.amount)],
+        ["Hình thức",r.method==="cash"?"Tiền mặt":"Chuyển khoản"],
+        ["Ngày thu",r.date],
+        ["Người thu",r.collector||""],
+        ["Tháng",r.month]
       ];
       doc.setFontSize(12);
       rows.forEach(([k,v])=>{
-        doc.setTextColor(90,90,90);doc.setFont("helvetica","normal");
+        doc.setTextColor(90,90,90);doc.setFont("Roboto","normal");
         doc.text(k,18,y);
-        doc.setTextColor(0,0,0);doc.setFont("helvetica","bold");
+        doc.setTextColor(0,0,0);doc.setFont("Roboto","bold");
         doc.text(String(v||""),W-18,y,{align:"right"});
         doc.setDrawColor(210,210,210);doc.setLineWidth(0.2);
         doc.line(18,y+2,W-18,y+2);
         y+=12;
       });
-      y+=6;doc.setTextColor(120,120,120);doc.setFont("helvetica","italic");doc.setFontSize(10);
-      doc.text("Cam on quy phu huynh da tin tuong "+INFO.name+"!",W/2,y,{align:"center"});
+      y+=6;doc.setTextColor(120,120,120);doc.setFont("Roboto","normal");doc.setFontSize(10);
+      doc.text("Cảm ơn quý phụ huynh đã tin tưởng IGrow Academy!",W/2,y,{align:"center"});
       const filename=`PhieuThu_${r.no}_${s.name.replace(/\s+/g,"_")}.pdf`;
       const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) && !window.matchMedia("(min-width:768px)").matches;
       if(isMobile && navigator.canShare){
         const blob=doc.output("blob");
         const file=new File([blob],filename,{type:"application/pdf"});
         if(navigator.canShare({files:[file]})){
-          await navigator.share({files:[file],title:`Phieu thu ${r.no}`,text:`Phieu thu hoc phi ${INFO.name}`});
+          await navigator.share({files:[file],title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${INFO.name}`});
           return;
         }
       }
       doc.save(filename);
-      alert("Da tai file "+filename+" ve thu muc Downloads.\nMo Zalo Web -> bam 📎 -> chon file nay de gui.");
+      alert("Đã tải file "+filename+" về thư mục Downloads.\nMở Zalo Web → bấm 📎 → chọn file này để gửi.");
     }catch(e){
-      alert("Loi tao PDF: "+(e.message||e));
+      alert("Lỗi tạo PDF: "+(e.message||e));
     }finally{
       btn.textContent="📤 Chia sẻ phiếu (PDF)";
       btn.disabled=false;

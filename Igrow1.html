@@ -617,19 +617,18 @@ function openReceiptModal(rid){
       const opt={margin:10,filename,image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
       const pdfBlob=await html2pdf().set(opt).from(el).outputPdf("blob");
       el.remove();
-      const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) && !window.matchMedia("(min-width:768px)").matches;
       const file=new File([pdfBlob],filename,{type:"application/pdf"});
       if(isMobile && navigator.canShare && navigator.canShare({files:[file]})){
         await navigator.share({files:[file],title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${INFO.name}`});
       }else{
         const url=URL.createObjectURL(pdfBlob);
         const a=document.createElement("a");
-        a.href=url;a.download=filename;
+        a.href=url;a.download=filename;a.style.display="none";
         document.body.appendChild(a);
         a.click();
-        document.body.removeChild(a);
-        setTimeout(()=>URL.revokeObjectURL(url),5000);
-        alert("Đã tải file "+filename+" về thư mục Downloads. Mở Zalo Web và đính kèm file này để gửi.");
+        setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},1500);
+        alert("Đã tải file "+filename+" về thư mục Downloads.\nMở Zalo Web → bấm 📎 → chọn file này để gửi.");
       }
     }catch(e){
       alert("Lỗi tạo PDF: "+(e.message||e));

@@ -210,7 +210,7 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 </main>
 
 <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getFirestore, collection, doc, addDoc, setDoc, deleteDoc, updateDoc, onSnapshot, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
@@ -222,7 +222,7 @@ const app=initializeApp(cfg),db=getFirestore(app),auth=getAuth(app);
 const PIN_OWNER="943558";
 const CLOUD_NAME="p37jcwzi";
 const UPLOAD_PRESET="igrow_anh";
-const INFO={name:"IGrow Academy",addr:"61 Lê Văn Việt, Phú Mỹ, TP.HCM",phone:"0703 764 027"};
+const INFO={name:"IGrow Academy",addr:"61 Le Van Viet, Phu My, TP.HCM",phone:"0703 764 027"};
 const LOGO_URL="7FF39744-B52D-4860-A234-C1EEE065C214.png";
 const ADMIN_LINK=new URLSearchParams(location.search).get("admin")==="1";
 
@@ -607,41 +607,59 @@ function openReceiptModal(rid){
     btn.textContent="⏳ Đang tạo PDF...";
     btn.disabled=true;
     try{
-      const stage=document.createElement("div");
-      stage.id="pdfStage";
-      stage.style.cssText="position:fixed;top:0;left:0;width:100%;height:100%;background:#fff;z-index:9999;overflow:auto;padding:10px";
-      const wrap=document.createElement("div");
-      wrap.style.cssText="width:480px;margin:0 auto;padding:16px;background:#fff;color:#000;font-family:Arial,sans-serif;border:1px solid #ddd;border-radius:8px";
-      wrap.innerHTML=$("#rcPaper").innerHTML;
-      stage.appendChild(wrap);
-      document.body.appendChild(stage);
-      const imgs=[...wrap.querySelectorAll("img")];
-      imgs.forEach(img=>{img.style.width="44px";img.style.height="44px";img.style.objectFit="contain"});
-      await Promise.all(imgs.map(img=>{
-        if(img.complete) return Promise.resolve();
-        return new Promise(r=>{img.onload=r;img.onerror=r;});
-      }));
-      await new Promise(r=>setTimeout(r,300));
+      const { jsPDF } = window.jspdf;
+      const doc=new jsPDF({unit:"mm",format:"a4"});
+      const W=210;
+      // Header đỏ
+      doc.setFillColor(183,28,28);doc.rect(0,0,W,30,"F");
+      doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(18);
+      doc.text(INFO.name,W/2,14,{align:"center"});
+      doc.setFontSize(10);doc.setFont("helvetica","normal");
+      doc.text(INFO.addr+"  -  DT: "+INFO.phone,W/2,22,{align:"center"});
+      // Tiêu đề
+      doc.setTextColor(0,0,0);doc.setFont("helvetica","bold");doc.setFontSize(16);
+      doc.text("PHIEU THU HOC PHI",W/2,42,{align:"center"});
+      doc.setFontSize(11);doc.setFont("helvetica","normal");
+      doc.text("So phieu: #"+r.no,W-15,42,{align:"right"});
+      // Đường kẻ
+      doc.setDrawColor(183,28,28);doc.setLineWidth(0.6);doc.line(15,46,W-15,46);
+      // Nội dung
+      let y=56;
+      const rows=[
+        ["Hoc sinh",s.name],
+        ["Bo mon",cls(s.classId).subject],
+        ["So tien",vnd(r.amount)],
+        ["Hinh thuc",r.method==="cash"?"Tien mat":"Chuyen khoan"],
+        ["Ngay thu",r.date],
+        ["Nguoi thu",r.collector||""],
+        ["Thang",r.month]
+      ];
+      doc.setFontSize(12);
+      rows.forEach(([k,v])=>{
+        doc.setTextColor(90,90,90);doc.setFont("helvetica","normal");
+        doc.text(k,18,y);
+        doc.setTextColor(0,0,0);doc.setFont("helvetica","bold");
+        doc.text(String(v||""),W-18,y,{align:"right"});
+        doc.setDrawColor(210,210,210);doc.setLineWidth(0.2);doc.setDash(1,1);
+        doc.line(18,y+2,W-18,y+2);doc.setDash();
+        y+=12;
+      });
+      y+=6;doc.setTextColor(120,120,120);doc.setFont("helvetica","italic");doc.setFontSize(10);
+      doc.text("Cam on quy phu huynh da tin tuong "+INFO.name+"!",W/2,y,{align:"center"});
       const filename=`PhieuThu_${r.no}_${s.name.replace(/\s+/g,"_")}.pdf`;
-      const opt={margin:10,filename,image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff",logging:false},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
-      const pdfBlob=await html2pdf().set(opt).from(wrap).outputPdf("blob");
-      stage.remove();
       const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) && !window.matchMedia("(min-width:768px)").matches;
-      const file=new File([pdfBlob],filename,{type:"application/pdf"});
-      if(isMobile && navigator.canShare && navigator.canShare({files:[file]})){
-        await navigator.share({files:[file],title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${INFO.name}`});
-      }else{
-        const url=URL.createObjectURL(pdfBlob);
-        const a=document.createElement("a");
-        a.href=url;a.download=filename;a.style.display="none";
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(()=>{document.body.removeChild(a);URL.revokeObjectURL(url)},1500);
-        alert("Đã tải file "+filename+" về thư mục Downloads.\nMở Zalo Web → bấm 📎 → chọn file này để gửi.");
+      if(isMobile && navigator.canShare){
+        const blob=doc.output("blob");
+        const file=new File([blob],filename,{type:"application/pdf"});
+        if(navigator.canShare({files:[file]})){
+          await navigator.share({files:[file],title:`Phieu thu ${r.no}`,text:`Phieu thu hoc phi ${INFO.name}`});
+          return;
+        }
       }
+      doc.save(filename);
+      alert("Da tai file "+filename+" ve thu muc Downloads.\nMo Zalo Web -> bam 📎 -> chon file nay de gui.");
     }catch(e){
-      alert("Lỗi tạo PDF: "+(e.message||e));
-      const st=document.getElementById("pdfStage");if(st)st.remove();
+      alert("Loi tao PDF: "+(e.message||e));
     }finally{
       btn.textContent="📤 Chia sẻ phiếu (PDF)";
       btn.disabled=false;

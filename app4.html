@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>IGROW – Quản lý trung tâm & phòng dạy</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 180 180%22><rect width=%22180%22 height=%22180%22 rx=%2236%22 fill=%22%23d32f2f%22/><text x=%2290%22 y=%22122%22 font-size=%22100%22 font-family=%22Arial%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>IG</text></svg>">
+<meta name="apple-mobile-web-app-title" content="IGROW">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+:root{--bg:#f6f6f4;--card:#fff;--tx:#1c1c1a;--mu:#6b6b66;--bd:#dcdcd6;--ac:#1f6feb;--ok:#1a7f37;--er:#c62828;--wn:#b26a00;--bar:#cfe0ff}
+@media (prefers-color-scheme:dark){:root{--bg:#161616;--card:#222;--tx:#eee;--mu:#9a9a94;--bd:#3a3a38;--ac:#5b9bff;--ok:#4cc16b;--er:#ff7b72;--wn:#ffb74d;--bar:#27406b;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,sans-serif;-webkit-text-size-adjust:100%}
+main{max-width:760px;margin:0 auto;padding:12px 12px 60px}
+h1{font-size:18px;margin:4px 0 10px}h2{font-size:15px;margin:8px 0 6px}
+nav{display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:2px}
+nav button{flex:0 0 auto;white-space:nowrap;font-size:14px;padding:7px 12px}
+button,input,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button.on,button.pri{background:var(--ac);color:#fff;border-color:var(--ac)}
+button.sm{padding:4px 8px;font-size:13px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+label{display:block;font-size:13px;color:var(--mu);margin-bottom:2px}
+input,select{width:100%}
+.mu{color:var(--mu);font-size:13px}.er{color:var(--er)}.ok{color:var(--ok)}.wn{color:var(--wn)}
+.sc{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-space:nowrap}
+.bk{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd);align-items:center}.bk:last-child{border:0}
+.hid{display:none!important}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:20px;border:1px solid var(--bd)}
+.tag.ok{border-color:var(--ok);color:var(--ok)}.tag.er{border-color:var(--er);color:var(--er)}.tag.wn{border-color:var(--wn);color:var(--wn)}
+.kpi{display:grid;grid-template-columns:1fr 1fr;gap:8px}.kpi div{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px}.kpi b{display:block;font-size:16px}
+#pinBox{background:var(--card);border:2px solid var(--ac);border-radius:10px;padding:12px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<main>
+<h1>IGROW – Quản lý trung tâm & phòng dạy</h1>
+<p id="st" class="mu">Đang kết nối…</p>
+<nav id="nav">
+  <button data-t="homnay" class="on">Hôm nay</button>
+  <button data-t="lich">Lịch phòng</button>
+  <button data-t="dat">Đặt phòng</button>
+  <button data-t="diemdanh">Điểm danh</button>
+  <button data-t="lophoc">Lớp học</button>
+  <button data-t="hocvien">Học viên</button>
+  <button data-t="hocphi">Học phí</button>
+  <button data-t="nhansu">Nhân sự</button>
+  <button data-t="luong">Lương</button>
+  <button data-t="ph">Phòng</button>
+  <button data-t="dt">Doanh thu</button>
+  <button type="button" id="pinBtn" class="hid">🔒 PIN</button>
+</nav>
+
+<div id="pinBox" class="hid">
+  <label>Nhập PIN chủ phòng hoặc mã giáo viên:</label>
+  <div class="row">
+    <input type="password" id="pinInput" inputmode="numeric" placeholder="PIN / mã GV..." style="flex:1">
+    <button type="button" class="pri" id="pinOk">Mở khoá</button>
+    <button type="button" id="pinCancel">Huỷ</button>
+  </div>
+  <p id="pinErr" class="er" style="margin:6px 0 0"></p>
+</div>
+
+<section id="homnay" class="hid">
+  <div class="card"><label>Ngày</label><input type="date" id="hnDate"></div>
+  <div id="hnBody"></div>
+</section>
+
+<section id="lich">
+  <div class="card"><input type="date" id="ld"> <span class="mu">Khung 06:00–22:00</span></div>
+  <div id="lbody"></div>
+</section>
+
+<section id="dat" class="hid">
+<form class="card" id="f">
+<div class="grid">
+<div><label>Phòng</label><select id="fr"></select></div>
+<div><label>Ngày</label><input type="date" id="fd" required></div>
+<div><label>Từ giờ</label><input type="time" id="fs" step="1800" value="08:00" required></div>
+<div><label>Đến giờ</label><input type="time" id="fe" step="1800" value="10:00" required></div>
+<div><label>Tên thầy/cô</label><input id="fn" required></div>
+<div><label>Số điện thoại</label><input id="fp" inputmode="tel" required></div>
+</div>
+<div style="margin:8px 0"><label>Ghi chú</label><input id="fo" style="width:100%"></div>
+<p id="fprev" class="mu"></p><p id="ferr" class="er"></p>
+<button class="pri" style="width:100%" type="submit">Đăng ký</button>
+</form>
+</section>
+
+<section id="diemdanh" class="hid">
+  <div class="card"><label>Ngày điểm danh</label><input type="date" id="ddDate"></div>
+  <div class="card"><label>Điểm danh giáo viên</label><div id="ddTeacher"></div></div>
+  <div id="ddClassWrap"></div>
+  <div id="ddBody"></div>
+</section>
+
+<section id="lophoc" class="hid">
+  <div class="card" id="lhList"></div>
+  <form class="card" id="lhForm">
+    <h2 id="lhTitle">Thêm lớp mới</h2>
+    <input type="hidden" id="lhId">
+    <div class="grid">
+      <div><label>Tên lớp</label><input id="lhName" required></div>
+      <div><label>Bộ môn</label><select id="lhSubj"><option>Đàn</option><option>Nhảy</option></select></div>
+      <div><label>Giáo viên</label><select id="lhTeacher"></select></div>
+      <div><label>Phòng</label><select id="lhRoom"></select></div>
+      <div><label>Học phí/tháng (đ)</label><input type="number" id="lhFee" min="0" step="10000" required></div>
+      <div><label>Lịch (thứ + giờ)</label><input id="lhSchedule" placeholder="VD: T3, T5 18:00"></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="pri" type="submit">Lưu lớp</button><button type="button" id="lhReset">Làm mới</button></div>
+  </form>
+</section>
+
+<section id="hocvien" class="hid">
+  <div class="card" id="hvList"></div>
+  <form class="card" id="hvForm">
+    <h2 id="hvTitle">Thêm học viên</h2>
+    <input type="hidden" id="hvId">
+    <div class="grid">
+      <div><label>Họ tên</label><input id="hvName" required></div>
+      <div><label>SĐT phụ huynh</label><input id="hvPhone" inputmode="tel"></div>
+      <div><label>Lớp</label><select id="hvClass"></select></div>
+      <div><label>Ngày bắt đầu</label><input type="date" id="hvStart"></div>
+    </div>
+    <div style="margin:8px 0"><label>Ghi chú</label><input id="hvNote" style="width:100%"></div>
+    <div class="row"><button class="pri" type="submit">Lưu học viên</button><button type="button" id="hvReset">Làm mới</button></div>
+  </form>
+</section>
+
+<section id="hocphi" class="hid">
+  <div class="card"><label>Tháng</label><input type="month" id="hpMonth"></div>
+  <div class="card sc" id="hpTable"></div>
+</section>
+
+<section id="nhansu" class="hid">
+  <div class="card" id="nsList"></div>
+  <form class="card" id="nsForm">
+    <h2 id="nsTitle">Thêm giáo viên</h2>
+    <input type="hidden" id="nsId">
+    <div class="grid">
+      <div><label>Họ tên</label><input id="nsName" required></div>
+      <div><label>SĐT</label><input id="nsPhone" inputmode="tel"></div>
+      <div><label>Môn dạy</label><select id="nsSubj"><option>Đàn</option><option>Nhảy</option></select></div>
+      <div><label>Đơn giá/buổi (đ)</label><input type="number" id="nsRate" min="0" step="10000" value="150000"></div>
+      <div><label>Mã GV (4 số)</label><input id="nsCode" inputmode="numeric" pattern="[0-9]{4}" required placeholder="VD 1122"></div>
+      <div><label>Ghi chú</label><input id="nsNote"></div>
+    </div>
+    <div class="row" style="margin-top:8px"><button class="pri" type="submit">Lưu GV</button><button type="button" id="nsReset">Làm mới</button></div>
+  </form>
+</section>
+
+<section id="luong" class="hid">
+  <div class="card"><label>Tháng</label><input type="month" id="lgMonth"></div>
+  <div class="card sc" id="lgTable"></div>
+</section>
+
+<section id="ph" class="hid">
+  <div class="card" id="plist"></div>
+  <form class="card" id="pf">
+    <div class="grid">
+      <div><label>Tên phòng</label><input id="pn" required></div>
+      <div><label>Giá/giờ (đ)</label><input id="pp" type="number" min="0" step="1000" required></div>
+    </div>
+    <button class="pri" style="width:100%;margin-top:8px" type="submit">Thêm phòng</button>
+  </form>
+</section>
+
+<section id="dt" class="hid">
+  <div class="card">
+    <label>Tháng</label><input type="month" id="mm">
+    <button type="button" class="pri" id="btnXlsx" style="margin-top:8px">📥 Xuất Excel (.xlsx)</button>
+  </div>
+  <div class="card sc" id="dtb"></div>
+  <div class="card" id="unp"></div>
+</section>
+</main>
+
+<script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+<script type="module">

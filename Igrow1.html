@@ -613,18 +613,23 @@ function openReceiptModal(rid){
       el.querySelectorAll("img").forEach(img=>{img.style.width="44px";img.style.height="44px";img.style.objectFit="contain"});
       document.body.appendChild(el);
       el.style.position="fixed";el.style.left="-9999px";el.style.top="0";
-      const opt={margin:10,filename:`PhieuThu_${r.no}_${s.name.replace(/\s+/g,"_")}.pdf`,image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
+      const filename=`PhieuThu_${r.no}_${s.name.replace(/\s+/g,"_")}.pdf`;
+      const opt={margin:10,filename,image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true,backgroundColor:"#fff"},jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}};
       const pdfBlob=await html2pdf().set(opt).from(el).outputPdf("blob");
       el.remove();
-      const file=new File([pdfBlob],opt.filename,{type:"application/pdf"});
-      if(navigator.canShare && navigator.canShare({files:[file]})){
+      const isMobile=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+      const file=new File([pdfBlob],filename,{type:"application/pdf"});
+      if(isMobile && navigator.canShare && navigator.canShare({files:[file]})){
         await navigator.share({files:[file],title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${INFO.name}`});
-      }else if(navigator.share){
-        await navigator.share({title:`Phiếu thu ${r.no}`,text:`Phiếu thu học phí ${s.name} - ${vnd(r.amount)} - ${INFO.name}`});
       }else{
         const url=URL.createObjectURL(pdfBlob);
-        const a=document.createElement("a");a.href=url;a.download=opt.filename;a.click();
+        const a=document.createElement("a");
+        a.href=url;a.download=filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
         setTimeout(()=>URL.revokeObjectURL(url),5000);
+        alert("Đã tải file "+filename+" về thư mục Downloads. Mở Zalo Web và đính kèm file này để gửi.");
       }
     }catch(e){
       alert("Lỗi tạo PDF: "+(e.message||e));

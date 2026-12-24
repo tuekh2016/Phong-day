@@ -71,7 +71,7 @@ th,td{text-align:left;padding:6px 4px;border-bottom:1px solid var(--bd);white-sp
 </nav>
 
 <div id="pinBox" class="hid">
-  <label>Nhập PIN chủ phòng hoặc mã giáo viên:</label>
+  <label>Nhập PIN quản lý hoặc mã giáo viên:</label>
   <div class="row">
     <input type="password" id="pinInput" inputmode="numeric" placeholder="PIN / mã GV..." style="flex:1">
     <button type="button" class="pri" id="pinOk">Mở khoá</button>
@@ -250,7 +250,7 @@ const nextReceiptNo=()=>{let mx=0;receipts.forEach(r=>{if((+r.no||0)>mx)mx=+r.no
 
 if(ADMIN_LINK)$("#pinBtn").classList.remove("hid");
 $("#pinBtn").addEventListener("click",()=>{
-  if(role!=="guest"){if(confirm("Khoá quyền?")){localStorage.removeItem("igrow_role");localStorage.removeItem("igrow_gv");location.reload()}return}
+  if(role!=="guest"){if(confirm("Khoá quyền quản lý?")){localStorage.removeItem("igrow_role");localStorage.removeItem("igrow_gv");location.reload()}return}
   $("#pinBox").classList.toggle("hid");
   if(!$("#pinBox").classList.contains("hid")){$("#pinInput").value="";$("#pinErr").textContent="";$("#pinBox").scrollIntoView({behavior:"smooth"})}
 });
@@ -448,7 +448,7 @@ function showClassAtt(cid,d){
     const existed=atts.find(a=>a.type==="student"&&a.classId===cid&&a.studentId===sid&&a.date===d);
     if(existed){
       deleteDoc(doc(db,"attendance",existed.id)).catch(fail);
-      addDoc(collection(db,"history"),{at:new Date().toLocaleString("vi-VN"),who:role==="owner"?"Chủ phòng":"GV "+tch(meTeacherId).name,desc:`Bỏ điểm danh ${stu(sid).name} lớp ${cls(cid).name} ngày ${d}`}).catch(()=>{});
+      addDoc(collection(db,"history"),{at:new Date().toLocaleString("vi-VN"),who:role==="owner"?"Quản lý":"GV "+tch(meTeacherId).name,desc:`Bỏ điểm danh ${stu(sid).name} lớp ${cls(cid).name} ngày ${d}`}).catch(()=>{});
     }else{
       addDoc(collection(db,"attendance"),{type:"student",classId:cid,studentId:sid,date:d}).catch(fail);
     }
@@ -543,7 +543,7 @@ function renderHocPhi(){
 
 function openPayModal(sid,mo){
   const s=stu(sid),c=cls(s.classId),fee=+c.fee||0;
-  const collectorOpts=["Chủ phòng","Lễ tân",...teachers.map(t=>t.name),"Khác"];
+  const collectorOpts=["Quản lý","Lễ tân",...teachers.map(t=>t.name),"Khác"];
   $("#modalBox").innerHTML=`<h2>Thu học phí – ${esc(s.name)}</h2>
     <div class="grid">
       <div><label>Lớp</label><input value="${esc(c.name)}" disabled></div>
@@ -610,20 +610,16 @@ function openReceiptModal(rid){
       const { jsPDF } = window.jspdf;
       const doc=new jsPDF({unit:"mm",format:"a4"});
       const W=210;
-      // Header đỏ
       doc.setFillColor(183,28,28);doc.rect(0,0,W,30,"F");
       doc.setTextColor(255,255,255);doc.setFont("helvetica","bold");doc.setFontSize(18);
       doc.text(INFO.name,W/2,14,{align:"center"});
       doc.setFontSize(10);doc.setFont("helvetica","normal");
       doc.text(INFO.addr+"  -  DT: "+INFO.phone,W/2,22,{align:"center"});
-      // Tiêu đề
       doc.setTextColor(0,0,0);doc.setFont("helvetica","bold");doc.setFontSize(16);
       doc.text("PHIEU THU HOC PHI",W/2,42,{align:"center"});
       doc.setFontSize(11);doc.setFont("helvetica","normal");
       doc.text("So phieu: #"+r.no,W-15,42,{align:"right"});
-      // Đường kẻ
       doc.setDrawColor(183,28,28);doc.setLineWidth(0.6);doc.line(15,46,W-15,46);
-      // Nội dung
       let y=56;
       const rows=[
         ["Hoc sinh",s.name],
